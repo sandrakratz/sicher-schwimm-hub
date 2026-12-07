@@ -132,18 +132,22 @@ export function EntryRow({
     .map((c) => ({ ...c, fits: courseFitsEntry(e, c, programs) }))
     .sort((a, b) => Number(b.fits) - Number(a.fits));
   const courses = bookCourses.filter((c) => c.free !== 0);
+  // Mindestalter gilt für das Programm des angebotenen Kurses, nicht für das Programm des Eintrags
+  const tooYoungFor = (c: { program_id: string | null; starts_on: string | null }) =>
+    !meetsMinAge(
+      e.child_dob,
+      c.starts_on,
+      programOf(programs, c.program_id)?.min_age_years ?? null,
+    );
   const tooYoungEverywhere =
-    !!e.child_dob &&
-    minAge != null &&
-    courses.length > 0 &&
-    courses.every((c) => !meetsMinAge(e.child_dob, c.starts_on, minAge));
+    !!e.child_dob && minAge != null && courses.length > 0 && courses.every(tooYoungFor);
   const issues = fitProblems(e, data);
   const update = m.update.mutate;
 
   const offerTo = async (courseId: string) => {
     const c = courses.find((x) => x.id === courseId);
     if (!c) return;
-    if (!meetsMinAge(e.child_dob, c.starts_on, minAge) && !(await confirmTooYoung(e))) return;
+    if (tooYoungFor(c) && !(await confirmTooYoung(e))) return;
     const af = e.available_from;
     if (
       af &&
@@ -410,7 +414,7 @@ export function EntryRow({
                     {c.fits ? "" : "(anderes Angebot) "}
                     {c.name}
                     {c.free != null ? (c.free > 0 ? ` (${c.free} frei)` : " (voll)") : ""}
-                    {!meetsMinAge(e.child_dob, c.starts_on, minAge) ? " – zu jung" : ""}
+                    {tooYoungFor(c) ? " – zu jung" : ""}
                   </option>
                 ))}
               </NativeSelect>
