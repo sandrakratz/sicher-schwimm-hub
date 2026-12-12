@@ -1,6 +1,6 @@
 // @ts-expect-error bun:test liefert hier keine Typdeklarationen; Ausführung: bun test
 import { describe, expect, it } from "bun:test";
-import { buildHourlyStats, isAdultOn, type StatSlot } from "./hourly-stats";
+import { buildHourlyStats, isAdultOn, teamKeyFor, type StatSlot } from "./hourly-stats";
 
 const slot = (p: Partial<StatSlot>): StatSlot => ({
   location: "Sportschule Hennef",
@@ -104,5 +104,40 @@ describe("isAdultOn", () => {
   it("nimmt ohne Geburtsdatum den Ersatzwert", () => {
     expect(isAdultOn(null, "2027-02-13", true)).toBe(true);
     expect(isAdultOn(null, "2027-02-13", false)).toBe(false);
+  });
+});
+
+describe("teamKeyFor", () => {
+  const juniors = [{ id: "j1", name: "Mia Muster", dob: "2014-03-01" }];
+  const trainers = [{ id: "t1", name: "Tina Beispiel" }];
+  it("erkennt Juniortrainer:innen und Trainer:innen unter den Teilnehmenden", () => {
+    expect(teamKeyFor("mia  muster", "2014-03-01", juniors, trainers)).toBe("j:j1");
+    expect(teamKeyFor("Mia Muster", null, juniors, trainers)).toBe("j:j1");
+    expect(teamKeyFor("Tina Beispiel", null, juniors, trainers)).toBe("t:t1");
+    expect(teamKeyFor("Max Muster", null, juniors, trainers)).toBeNull();
+  });
+  it("verwechselt gleichnamige Personen mit anderem Geburtsdatum nicht", () => {
+    expect(teamKeyFor("Mia Muster", "1980-01-01", juniors, trainers)).toBeNull();
+  });
+  it("zählt Trainerin, zwei Juniors und eine weitere Person beim Mitgliederschwimmen nicht doppelt", () => {
+    const rows = buildHourlyStats([
+      slot({
+        label: "Mitgliederschwimmen",
+        start: "12:00",
+        end: "12:45",
+        persons: [
+          // als Teilnehmende erkannt (gleicher Schlüssel wie im Team)
+          { key: "t:t1", adult: true },
+          { key: "j:j1", adult: false },
+          { key: "j:j2", adult: false },
+          { key: "f:r1:x", adult: true },
+          // zusätzlich als Team abgehakt
+          { key: "t:t1", adult: true },
+          { key: "j:j1", adult: false },
+          { key: "j:j2", adult: false },
+        ],
+      }),
+    ]);
+    expect(rows[0]).toMatchObject({ adults: 2, children: 2 });
   });
 });
