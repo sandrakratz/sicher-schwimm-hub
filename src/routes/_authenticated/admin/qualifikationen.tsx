@@ -2,8 +2,17 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { AlertTriangle, CheckCircle2, Search } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Plus, Search } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -19,13 +28,18 @@ import { formatDateBerlin, todayBerlinIso } from "@/lib/format";
 import { FzHistoryCard } from "@/components/admin/FzHistoryCard";
 import {
   listQualificationOverview,
+  saveQualificationForTrainer,
   setQualificationChecked,
   type QualificationOverviewRow,
 } from "@/lib/trainer-extras.functions";
 import {
   QUALIFICATION_BOARD_WARN_DAYS,
   QUALIFICATION_KINDS,
+  MULTI_KINDS,
   daysUntil,
+  expiryFrom,
+  kindInfo,
+  qualificationLabel,
 } from "@/lib/trainer-qualifications";
 
 export const Route = createFileRoute("/_authenticated/admin/qualifikationen")({
@@ -53,10 +67,21 @@ export const Route = createFileRoute("/_authenticated/admin/qualifikationen")({
 });
 
 type Status = "missing" | "expired" | "soon" | "ok" | "none";
+type EntryForm = {
+  row: QualificationOverviewRow;
+  kind: string;
+  issuedOn: string;
+  validUntil: string;
+  note: string;
+  inspectedOn: string;
+};
 
 function Page() {
   const load = useServerFn(listQualificationOverview);
   const setChecked = useServerFn(setQualificationChecked);
+  const saveForTrainer = useServerFn(saveQualificationForTrainer);
+  const [form, setForm] = useState<EntryForm | null>(null);
+  const [saving, setSaving] = useState(false);
   const [rows, setRows] = useState<QualificationOverviewRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -129,6 +154,32 @@ function Page() {
     }
   }
 
+  async function submit(f: EntryForm) {
+    setSaving(true);
+    try {
+      await saveForTrainer({
+        data: {
+          trainerId: f.row.trainerId,
+          kind: f.kind,
+          issuedOn: f.issuedOn,
+          validUntil: f.validUntil || null,
+          note: f.note.trim() || null,
+          inspectedOn: f.kind === "fuehrungszeugnis" ? f.inspectedOn || null : null,
+        },
+      });
+      toast.success(
+        `${qualificationLabel(f.kind)} für ${f.row.name} eingetragen und als geprüft markiert. Keine Mail verschickt.`,
+      );
+      setForm(null);
+      await reload();
+      setHistoryKey((k) => k + 1);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Konnte nicht gespeichert werden");
+    } finally {
+      setSaving(false);
+    }
+  }
+
   const cell = (row: QualificationOverviewRow, kind: (typeof QUALIFICATION_KINDS)[number]) => (
     <div className="space-y-3">
       {statusesOf(row, kind).map((s, i) => (
@@ -193,8 +244,9 @@ function Page() {
         <p className="text-sm text-muted-foreground">
           Erste Hilfe und erweitertes Führungszeugnis gelten 2 Jahre ab Ausstellung. Trainer tragen
           ihre Nachweise selbst ein und werden 30 Tage vor Ablauf per E-Mail erinnert. Hier
-          kontrollierst du, was vorliegt, und hakst die Prüfung ab. Fehlende oder abgelaufene
-          Nachweise sperren die Einteilung nicht.
+          kontrollierst du, was vorliegt, und hakst die Prüfung ab. Kommt ein Nachweis auf Papier,
+          trägst du ihn mit „Nachweis eintragen“ selbst ein. Fehlende oder abgelaufene Nachweise
+          sperren die Einteilung nicht.
         </p>
       </div>
 
@@ -252,7 +304,26 @@ function Page() {
                 <TableBody>
                   {shown.map((r) => (
                     <TableRow key={r.trainerId} className="align-top">
-                      <TableCell className="whitespace-nowrap font-medium">{r.name}</TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        <div className="font-medium">{r.name}</div>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="mt-2"
+                          onClick={() =>
+                            setForm({
+                              row: r,
+                              kind: QUALIFICATION_KINDS[0].value,
+                              issuedOn: "",
+                              validUntil: "",
+                              note: "",
+                              inspectedOn: today,
+                            })
+                          }
+                        >
+                          <Plus className="h-4 w-4" /> Nachweis eintragen
+                        </Button>
+                      </TableCell>
                       {QUALIFICATION_KINDS.map((k) => (
                         <TableCell key={k.value}>{cell(r, k)}</TableCell>
                       ))}
@@ -279,6 +350,148 @@ function Page() {
           <FzHistoryCard key={historyKey} />
         </>
       )}
+
+      {form && (
+        <EntryDialog
+          form={form}
+          today={today}
+          saving={saving}
+          onChange={setForm}
+          onClose={() => setForm(null)}
+          onSubmit={() => void submit(form)}
+        />
+      )}
     </div>
+  );
+}
+
+function EntryDialog({
+  form,
+  today,
+  saving,
+  onChange,
+  onClose,
+  onSubmit,
+}: {
+  form: EntryForm;
+  today: string;
+  saving: boolean;
+  onChange: (f: EntryForm) => void;
+  onClose: () => void;
+  onSubmit: () => void;
+}) {
+  const info = kindInfo(form.kind);
+  const isFz = form.kind === "fuehrungszeugnis";
+  const computed = info?.years && form.issuedOn ? expiryFrom(form.kind, form.issuedOn) : null;
+  const replaces =
+    !MULTI_KINDS.includes(form.kind) && form.row.qualifications.some((q) => q.kind === form.kind);
+  const missing = [
+    !form.issuedOn && "Ausstellungsdatum",
+    isFz && !form.inspectedOn && "Datum der Einsicht",
+    form.kind === "sonstiges" && !form.note.trim() && "Bezeichnung",
+  ].filter(Boolean) as string[];
+  return (
+    <Dialog open onOpenChange={(o) => !o && !saving && onClose()}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Nachweis für {form.row.name} eintragen</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-3">
+          <div className="space-y-1">
+            <Label htmlFor="qe-kind">Nachweis</Label>
+            <select
+              id="qe-kind"
+              className="h-10 w-full rounded-md border bg-background px-3 text-sm"
+              value={form.kind}
+              onChange={(e) => onChange({ ...form, kind: e.target.value })}
+            >
+              {QUALIFICATION_KINDS.map((k) => (
+                <option key={k.value} value={k.value}>
+                  {k.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1">
+              <Label htmlFor="qe-issued">Ausgestellt am</Label>
+              <Input
+                id="qe-issued"
+                type="date"
+                max={today}
+                value={form.issuedOn}
+                onChange={(e) => onChange({ ...form, issuedOn: e.target.value })}
+              />
+            </div>
+            {isFz && (
+              <div className="space-y-1">
+                <Label htmlFor="qe-inspected">Einsicht genommen am</Label>
+                <Input
+                  id="qe-inspected"
+                  type="date"
+                  max={today}
+                  value={form.inspectedOn}
+                  onChange={(e) => onChange({ ...form, inspectedOn: e.target.value })}
+                />
+              </div>
+            )}
+            {!info?.years && (
+              <div className="space-y-1">
+                <Label htmlFor="qe-until">Gültig bis (falls befristet)</Label>
+                <Input
+                  id="qe-until"
+                  type="date"
+                  value={form.validUntil}
+                  onChange={(e) => onChange({ ...form, validUntil: e.target.value })}
+                />
+              </div>
+            )}
+          </div>
+          {info?.years ? (
+            <p className="text-xs text-muted-foreground">
+              Gilt {info.years} Jahre
+              {computed ? ` – läuft ab am ${formatDateBerlin(computed)}.` : " ab Ausstellung."}
+            </p>
+          ) : null}
+          <div className="space-y-1">
+            <Label htmlFor="qe-note">
+              {form.kind === "sonstiges" ? "Bezeichnung" : "Notiz (optional)"}
+            </Label>
+            <Input
+              id="qe-note"
+              maxLength={120}
+              placeholder={
+                form.kind === "sonstiges"
+                  ? "z. B. Fachkraft für Kleinkindpädagogik"
+                  : form.kind === "rettungsschwimmer"
+                    ? "z. B. Bronze"
+                    : ""
+              }
+              value={form.note}
+              onChange={(e) => onChange({ ...form, note: e.target.value })}
+            />
+          </div>
+          <div className="rounded-md bg-amber-50 p-3 text-sm text-amber-950 dark:bg-amber-950/40 dark:text-amber-100">
+            <span className="font-semibold">Das passiert: </span>
+            Der Nachweis erscheint bei {form.row.name} unter „Meine Nachweise“ und gilt sofort als
+            geprüft{isFz ? "; die Einsicht kommt mit Datum in den Nachweis Führungszeugnisse" : ""}.
+            {replaces ? " Der bisherige Eintrag dieser Art wird ersetzt." : ""} Es geht keine Mail
+            raus. Das Zeugnis selbst wird nicht gespeichert, nur die Daten.
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="ghost" disabled={saving} onClick={onClose}>
+            Abbrechen
+          </Button>
+          <Button
+            disabled={saving || missing.length > 0}
+            title={missing.length > 0 ? `Es fehlt noch: ${missing.join(", ")}.` : undefined}
+            onClick={onSubmit}
+          >
+            Eintragen
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
