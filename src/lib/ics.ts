@@ -25,7 +25,9 @@ export function parseTimeRange(
   duration?: string | null,
 ): { start: string; end: string } | null {
   const text = schedule || "";
-  const range = text.match(/(\d{1,2})[:.](\d{2})\s*(?:-|–|—|bis)\s*(\d{1,2})[:.](\d{2})/);
+  const range = text.match(
+    /(\d{1,2})[:.](\d{2})\s*(?:Uhr)?\s*(?:-|–|—|bis)\s*(\d{1,2})[:.](\d{2})/,
+  );
   const pad = (n: number) => String(n).padStart(2, "0");
   if (range) {
     return { start: `${pad(+range[1])}:${range[2]}`, end: `${pad(+range[3])}:${range[4]}` };
