@@ -169,7 +169,7 @@ export const listMyTrainerCourses = createServerFn({ method: "GET" })
       supabaseAdmin
         .from("course_participants")
         .select(
-          "id,course_id,request_id,participant_name,participant_email,participant_phone,date_of_birth,status,notes,paid,goal_reached,badge,achievement,exam_level,exam_criteria,exam_date,exam_pass_no,belt_blocks",
+          "id,course_id,request_id,request_health_hidden,participant_name,participant_email,participant_phone,date_of_birth,status,notes,paid,goal_reached,badge,achievement,exam_level,exam_criteria,exam_date,exam_pass_no,belt_blocks",
         )
         .in("course_id", chunk)
         .neq("status", "cancelled")
@@ -263,7 +263,10 @@ export const listMyTrainerCourses = createServerFn({ method: "GET" })
           phone: (p.participant_phone ?? null) as string | null,
           status: p.status as string,
           notes: (p.notes ?? null) as string | null,
-          health_info: (healthByRequest.get(p.request_id as string) ?? null) as string | null,
+          // Vom Vorstand ausgeblendet: dann zählt nur noch der Hinweis zum Kind
+          health_info: (p.request_health_hidden
+            ? null
+            : (healthByRequest.get(p.request_id as string) ?? null)) as string | null,
           paid: Boolean(p.paid),
           goal_reached: (p.goal_reached ?? null) as boolean | null,
           badge: (p.badge ?? null) as string | null,

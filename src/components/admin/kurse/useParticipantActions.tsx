@@ -155,6 +155,7 @@ export function useParticipantActions(refresh: (withCourses?: boolean) => Promis
         status: editPart.status,
         notes: editPart.notes?.trim() || null,
         internal_notes: editPart.internal_notes?.trim() || null,
+        request_health_hidden: Boolean(editPart.request_health_hidden),
         paid: editPart.paid,
         paid_at: editPart.paid ? editPart.paid_at || new Date().toISOString() : null,
         // „bezahlt von“ / „Mitgliedschaft bestätigt von“ bleiben erhalten, solange sich der Wert nicht ändert

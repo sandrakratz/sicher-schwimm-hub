@@ -410,6 +410,7 @@ export type Database = {
           price_amount: number | null
           push_token: string | null
           request_id: string | null
+          request_health_hidden: boolean
           status: Database["public"]["Enums"]["enrollment_status"]
           transfer_reason: string | null
           transferred_at: string | null
@@ -463,6 +464,7 @@ export type Database = {
           price_amount?: number | null
           push_token?: string | null
           request_id?: string | null
+          request_health_hidden?: boolean
           status?: Database["public"]["Enums"]["enrollment_status"]
           transfer_reason?: string | null
           transferred_at?: string | null
@@ -516,6 +518,7 @@ export type Database = {
           price_amount?: number | null
           push_token?: string | null
           request_id?: string | null
+          request_health_hidden?: boolean
           status?: Database["public"]["Enums"]["enrollment_status"]
           transfer_reason?: string | null
           transferred_at?: string | null
