@@ -88,6 +88,10 @@ const faqs = [
     a: "Seepferdchen, Bronze, Silber und Gold.",
   },
   {
+    q: "Darf mein Kind mit Schwimmbrille oder Neoprenanzug teilnehmen?",
+    a: "Im Training ja: Erlaubt sind ein Neoprenanzug (Shorty), eine Tauchbrille zum Schwimmen und Tauchen sowie eine Schwimmbrille nur zum Schwimmen. Bei der Abzeichen-Prüfung sind dagegen keine Hilfsmittel erlaubt, also kein Neopren, keine Schwimm- oder Tauchbrille. Wer bei der Abnahme nicht darauf verzichtet, kann an der Prüfung nicht teilnehmen.",
+  },
+  {
     q: "Wie funktioniert das Mitgliederportal?",
     a: "Nach Aufnahme erhalten Sie einen Zugang zum Portal mit Kursinfos, Dokumenten und Vereinsnews.",
   },
