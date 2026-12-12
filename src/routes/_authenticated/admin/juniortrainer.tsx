@@ -22,7 +22,10 @@ import { formatDateBerlin, todayBerlinIso } from "@/lib/format";
 import { ageOn } from "@/lib/reports";
 import {
   deleteJuniorTrainer,
+  JUNIOR_TRAINER_MIN_AGE,
+  listJuniorAttendance,
   listJuniorTrainers,
+  promoteJuniorTrainer,
   saveJuniorTrainer,
   setJuniorTrainerEnded,
   type JuniorTrainer,
@@ -51,6 +54,7 @@ export const Route = createFileRoute("/_authenticated/admin/juniortrainer")({
 const KEY = ["junior-trainers"] as const;
 type Form = { id?: string; first_name: string; last_name: string; date_of_birth: string };
 type Confirm = { kind: "end" | "delete"; junior: JuniorTrainer };
+type Promote = { junior: JuniorTrainer; email: string; bronze: boolean };
 
 function Page() {
   const qc = useQueryClient();
@@ -58,9 +62,13 @@ function Page() {
   const save = useServerFn(saveJuniorTrainer);
   const setEnded = useServerFn(setJuniorTrainerEnded);
   const remove = useServerFn(deleteJuniorTrainer);
+  const promote = useServerFn(promoteJuniorTrainer);
   const { data, isLoading, error } = useQuery({ queryKey: KEY, queryFn: () => list() });
   const [form, setForm] = useState<Form | null>(null);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
+  const [promoting, setPromoting] = useState<Promote | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const toggle = (id: string) => setOpenId((o) => (o === id ? null : id));
   const [busy, setBusy] = useState(false);
   const today = todayBerlinIso();
   const refresh = () => qc.invalidateQueries({ queryKey: KEY });
@@ -73,6 +81,7 @@ function Page() {
       await refresh();
       setForm(null);
       setConfirm(null);
+      setPromoting(null);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Speichern fehlgeschlagen.");
     } finally {
@@ -92,7 +101,9 @@ function Page() {
             Nachwuchs, der in Kursen und beim Mitgliederschwimmen hilft. Kein Konto, keine
             Abrechnung. Die Trainer:innen haken sie beim Termin als anwesend ab; sie zählen in der
             Statistik „Pro Stunde“ mit. Das Geburtsdatum entscheidet, ob sie als Kind oder
-            Erwachsene:r zählen.
+            Erwachsene:r zählen. Ab {JUNIOR_TRAINER_MIN_AGE} Jahren mit
+            Bronze-Rettungsschwimmabzeichen werden sie als Trainer:in bezahlt: dann unter „Weitere“
+            „Als Trainer:in übernehmen“.
           </p>
         </div>
         <Button onClick={() => setForm({ first_name: "", last_name: "", date_of_birth: "" })}>
@@ -113,7 +124,7 @@ function Page() {
               <p className="px-4 py-3 text-sm text-muted-foreground">Noch niemand eingetragen.</p>
             )}
             {active.map((j) => (
-              <Row key={j.id} j={j} today={today}>
+              <Row key={j.id} j={j} today={today} open={openId === j.id} onToggle={toggle}>
                 <Button
                   size="sm"
                   variant="outline"
@@ -130,6 +141,14 @@ function Page() {
                 </Button>
                 <MoreMenu
                   items={[
+                    {
+                      label: "Als Trainer:in übernehmen",
+                      hint: canPromote(j, today)
+                        ? "Bekommt im eigenen Konto die Rolle Trainer/in und erscheint in der Abrechnung."
+                        : `Erst ab ${JUNIOR_TRAINER_MIN_AGE} Jahren möglich.`,
+                      disabled: !canPromote(j, today),
+                      onSelect: () => setPromoting({ junior: j, email: "", bronze: false }),
+                    },
                     {
                       label: "Mithilfe beenden",
                       hint: "Erscheint nicht mehr zum Abhaken; bisherige Anwesenheiten bleiben.",
@@ -149,7 +168,7 @@ function Page() {
           {ended.length > 0 && (
             <Section title={`Beendet (${ended.length})`}>
               {ended.map((j) => (
-                <Row key={j.id} j={j} today={today}>
+                <Row key={j.id} j={j} today={today} open={openId === j.id} onToggle={toggle}>
                   <Button
                     size="sm"
                     variant="outline"
@@ -233,6 +252,80 @@ function Page() {
         </Dialog>
       )}
 
+      {promoting && (
+        <Dialog open onOpenChange={(o) => !o && !busy && setPromoting(null)}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle>
+                {promoting.junior.first_name} {promoting.junior.last_name} als Trainer:in übernehmen
+              </DialogTitle>
+            </DialogHeader>
+            <div className="rounded-md bg-amber-50 p-3 text-sm text-amber-950 dark:bg-amber-950/40 dark:text-amber-100">
+              <span className="font-semibold">Das passiert: </span>
+              Das Konto mit dieser E-Mail-Adresse bekommt die Rolle „Trainer/in“.{" "}
+              {promoting.junior.first_name} erscheint dann bei den Trainer:innen (Dienstplan,
+              Qualifikationen, Übungsleitergelder) und hakt sich künftig selbst ab; bezahlt werden
+              nur Termine ab jetzt. Bronze wird als Rettungsschwimmer-Nachweis eingetragen. Die
+              Mithilfe als Juniortrainer endet, die bisherigen {promoting.junior.attendance_count}{" "}
+              Anwesenheiten bleiben in der Statistik. Es geht keine Mail raus. Rückgängig: Rolle
+              unter Verein → Benutzer entziehen und hier „Wieder aufnehmen“.
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="jt-email">E-Mail-Adresse des Kontos</Label>
+              <Input
+                id="jt-email"
+                type="email"
+                value={promoting.email}
+                onChange={(e) => setPromoting({ ...promoting, email: e.target.value })}
+              />
+              <p className="text-xs text-muted-foreground">
+                {promoting.junior.first_name} muss sich vorher selbst auf der Webseite registriert
+                haben.
+              </p>
+            </div>
+            <label className="flex items-start gap-2 text-sm">
+              <input
+                type="checkbox"
+                className="mt-1"
+                checked={promoting.bronze}
+                onChange={(e) => setPromoting({ ...promoting, bronze: e.target.checked })}
+              />
+              <span>
+                Das Deutsche Rettungsschwimmabzeichen Bronze liegt vor (Nachweis gesehen).
+              </span>
+            </label>
+            <DialogFooter>
+              <Button variant="ghost" disabled={busy} onClick={() => setPromoting(null)}>
+                Abbrechen
+              </Button>
+              <Button
+                disabled={busy || !promoting.email.trim() || !promoting.bronze}
+                title={
+                  !promoting.email.trim() || !promoting.bronze
+                    ? "E-Mail-Adresse und Bestätigung des Bronze-Abzeichens fehlen noch."
+                    : undefined
+                }
+                onClick={() =>
+                  void run(
+                    () =>
+                      promote({
+                        data: {
+                          id: promoting.junior.id,
+                          email: promoting.email.trim(),
+                          bronzeConfirmed: true,
+                        },
+                      }),
+                    `${promoting.junior.first_name} ist jetzt Trainer:in, keine Mail verschickt. Stundensatz unter Übungsleitergelder anlegen.`,
+                  )
+                }
+              >
+                Als Trainer:in übernehmen
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
+
       {confirm?.kind === "end" && (
         <ConfirmActionDialog
           title={`Mithilfe von ${confirm.junior.first_name} beenden`}
@@ -293,25 +386,113 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function Row({ j, today, children }: { j: JuniorTrainer; today: string; children: ReactNode }) {
+const canPromote = (j: JuniorTrainer, today: string) =>
+  (ageOn(j.date_of_birth, today) ?? 0) >= JUNIOR_TRAINER_MIN_AGE;
+
+function Row({
+  j,
+  today,
+  open,
+  onToggle,
+  children,
+}: {
+  j: JuniorTrainer;
+  today: string;
+  open: boolean;
+  onToggle: (id: string) => void;
+  children: ReactNode;
+}) {
   const age = ageOn(j.date_of_birth, today);
   return (
-    <li className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-      <div className="min-w-0">
-        <div className="font-semibold">
-          {j.first_name} {j.last_name}{" "}
-          <Badge variant="secondary">
-            {age != null && age >= 18 ? "zählt als Erwachsene:r" : "zählt als Kind"}
-          </Badge>
+    <li className="px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <div className="font-semibold">
+            {j.first_name} {j.last_name}{" "}
+            <Badge variant="secondary">
+              {age != null && age >= 18 ? "zählt als Erwachsene:r" : "zählt als Kind"}
+            </Badge>{" "}
+            {!j.ended_at && canPromote(j, today) && (
+              <Badge
+                variant="outline"
+                title="Mit Bronze-Rettungsschwimmabzeichen als Trainer:in bezahlen"
+              >
+                ab {JUNIOR_TRAINER_MIN_AGE}: kann Trainer:in werden
+              </Badge>
+            )}
+          </div>
+          <div className="text-sm text-muted-foreground">
+            geb. {formatDateBerlin(j.date_of_birth)} · {j.attendance_count}× anwesend
+            {j.ended_at
+              ? ` · beendet am ${formatDateBerlin(j.ended_at)}${j.end_reason ? ` (${j.end_reason})` : ""}`
+              : ""}
+          </div>
         </div>
-        <div className="text-sm text-muted-foreground">
-          geb. {formatDateBerlin(j.date_of_birth)} · {j.attendance_count}× anwesend
-          {j.ended_at
-            ? ` · beendet am ${formatDateBerlin(j.ended_at)}${j.end_reason ? ` (${j.end_reason})` : ""}`
-            : ""}
+        <div className="flex items-center gap-2">
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={j.attendance_count === 0}
+            title={
+              j.attendance_count === 0 ? "Noch an keinem Termin als anwesend abgehakt." : undefined
+            }
+            onClick={() => onToggle(j.id)}
+          >
+            {open ? "Termine ausblenden" : `Termine (${j.attendance_count})`}
+          </Button>
+          {children}
         </div>
       </div>
-      <div className="flex items-center gap-2">{children}</div>
+      {open && <AttendanceList id={j.id} />}
     </li>
+  );
+}
+
+/** Termine, an denen die Person als anwesend abgehakt wurde, nach Jahr gruppiert. */
+function AttendanceList({ id }: { id: string }) {
+  const list = useServerFn(listJuniorAttendance);
+  const { data, isLoading, error } = useQuery({
+    queryKey: [...KEY, "attendance", id],
+    queryFn: () => list({ data: { id } }),
+  });
+  if (error)
+    return (
+      <p className="mt-2 text-sm text-destructive">
+        {error instanceof Error ? error.message : "Termine konnten nicht geladen werden."}
+      </p>
+    );
+  if (isLoading || !data) return <p className="mt-2 text-sm text-muted-foreground">Lädt …</p>;
+  const years = new Map<string, typeof data>();
+  for (const e of data) {
+    const y = e.date.slice(0, 4);
+    years.set(y, [...(years.get(y) ?? []), e]);
+  }
+  return (
+    <div className="mt-3 space-y-3 rounded-md bg-muted/40 p-3">
+      {[...years].map(([year, entries]) => {
+        const courses = entries.filter((e) => e.kind === "kurs").length;
+        return (
+          <div key={year}>
+            <div className="text-sm font-semibold">
+              {year}: {entries.length} Termine ({courses} Kurs, {entries.length - courses}{" "}
+              Mitgliederschwimmen)
+            </div>
+            <table className="mt-1 w-full text-sm">
+              <tbody>
+                {entries.map((e, i) => (
+                  <tr key={i} className="border-t border-border/50">
+                    <td className="w-28 py-1 pr-3">{formatDateBerlin(e.date)}</td>
+                    <td className="w-28 py-1 pr-3 text-muted-foreground">
+                      {e.start ? `${e.start}${e.end ? `–${e.end}` : ""}` : ""}
+                    </td>
+                    <td className="py-1">{e.label}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        );
+      })}
+    </div>
   );
 }

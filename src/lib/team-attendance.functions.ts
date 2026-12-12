@@ -16,6 +16,7 @@ import {
   type StatSlot,
 } from "@/lib/hourly-stats";
 import { sessionTimes } from "@/lib/ics";
+import { ageOn } from "@/lib/reports";
 
 const uuid = z.string().uuid();
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -134,6 +135,146 @@ export const setJuniorTrainerEnded = createServerFn({ method: "POST" })
       },
     );
     return { ok: true as const };
+  });
+
+export type JuniorAttendanceEntry = {
+  date: string;
+  kind: "kurs" | "mitgliederschwimmen";
+  /** Kursname bzw. „Mitgliederschwimmen“ */
+  label: string;
+  start: string | null;
+  end: string | null;
+};
+
+/** Alle Termine, an denen eine Juniortrainer:in als anwesend eingetragen ist (neueste zuerst). */
+export const listJuniorAttendance = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ id: uuid }).parse(i))
+  .handler(async ({ data, context }): Promise<JuniorAttendanceEntry[]> => {
+    await assertStaff(context);
+    const admin = await db();
+    const { data: rows, error } = await admin
+      .from("team_attendance")
+      .select(
+        "course_sessions(session_date,start_time,end_time,courses(name)),family_swim_events(event_date,start_time,end_time)",
+      )
+      .eq("junior_id", data.id)
+      .limit(5000);
+    if (error) throw new Error(error.message);
+    const out: JuniorAttendanceEntry[] = [];
+    for (const r of rows ?? []) {
+      const s = r.course_sessions;
+      const e = r.family_swim_events;
+      if (s)
+        out.push({
+          date: s.session_date,
+          kind: "kurs",
+          label: s.courses?.name ?? "Kurs",
+          start: hhmm(s.start_time),
+          end: hhmm(s.end_time),
+        });
+      else if (e)
+        out.push({
+          date: e.event_date,
+          kind: "mitgliederschwimmen",
+          label: "Mitgliederschwimmen",
+          start: hhmm(e.start_time),
+          end: hhmm(e.end_time),
+        });
+    }
+    return out.sort(
+      (a, b) => b.date.localeCompare(a.date) || (b.start ?? "").localeCompare(a.start ?? ""),
+    );
+  });
+
+/** Ab diesem Alter (und mit Bronze-Rettungsschwimmabzeichen) werden Juniors als Trainer:in bezahlt. */
+export const JUNIOR_TRAINER_MIN_AGE = 14;
+
+/**
+ * Juniortrainer:in wird bezahlte Trainer:in: Das bestehende Konto (per E-Mail gefunden) bekommt die
+ * Rolle „Trainer/in“ und erscheint damit in Dienstplan, Qualifikationen und Übungsleitergeldern.
+ * Bronze wird als Rettungsschwimmer-Nachweis eingetragen (falls noch keiner da ist). Die Mithilfe als
+ * Junior endet; die bisherigen Junior-Anwesenheiten bleiben in der Statistik (nicht in der Abrechnung).
+ */
+export const promoteJuniorTrainer = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) =>
+    z
+      .object({
+        id: uuid,
+        email: z.string().trim().toLowerCase().email().max(200),
+        bronzeConfirmed: z.literal(true),
+      })
+      .parse(i),
+  )
+  .handler(async ({ data, context }) => {
+    await assertStaff(context);
+    const admin = await db();
+    const { data: junior, error: jErr } = await admin
+      .from("junior_trainers")
+      .select("id,first_name,last_name,date_of_birth,ended_at")
+      .eq("id", data.id)
+      .maybeSingle();
+    if (jErr) throw new Error(jErr.message);
+    if (!junior) throw new Error("Juniortrainer:in nicht gefunden.");
+    if (junior.ended_at) throw new Error("Die Mithilfe ist bereits beendet.");
+    const age = ageOn(junior.date_of_birth, todayBerlinIso());
+    if (age == null || age < JUNIOR_TRAINER_MIN_AGE)
+      throw new Error(
+        `${junior.first_name} ist noch keine ${JUNIOR_TRAINER_MIN_AGE} Jahre alt und kann noch nicht als Trainer:in bezahlt werden.`,
+      );
+
+    const { data: profile } = await admin
+      .from("profiles")
+      .select("id,first_name,last_name")
+      .ilike("email", data.email.replace(/[\\%_]/g, "\\$&"))
+      .maybeSingle();
+    if (!profile)
+      throw new Error(
+        `Zu ${data.email} gibt es noch kein Konto. ${junior.first_name} muss sich zuerst auf der Webseite registrieren.`,
+      );
+
+    const { error: roleErr } = await admin
+      .from("user_roles")
+      .insert({ user_id: profile.id, role: "trainer" });
+    if (roleErr && !String(roleErr.message).toLowerCase().includes("duplicate"))
+      throw new Error(roleErr.message);
+
+    const { data: existing } = await admin
+      .from("trainer_qualifications")
+      .select("id")
+      .eq("trainer_id", profile.id)
+      .eq("kind", "rettungsschwimmer")
+      .maybeSingle();
+    if (!existing) {
+      const { error: qErr } = await admin.from("trainer_qualifications").insert({
+        trainer_id: profile.id,
+        kind: "rettungsschwimmer",
+        note: "Bronze (bei Übernahme als Juniortrainer:in vom Vorstand bestätigt)",
+      });
+      if (qErr) throw new Error(qErr.message);
+    }
+
+    const today = todayBerlinIso();
+    const { error: endErr } = await admin
+      .from("junior_trainers")
+      .update({
+        ended_at: new Date().toISOString(),
+        end_reason: `Als Trainer:in übernommen am ${today.split("-").reverse().join(".")}`,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", data.id);
+    if (endErr) throw new Error(endErr.message);
+
+    await audit(context.userId, "junior_trainer.promoted", data.id, { trainer_id: profile.id });
+    const { logAudit } = await import("@/lib/audit.server");
+    await logAudit(null, context.userId, {
+      action: "user.role_granted",
+      entity: "user_roles",
+      entity_id: profile.id,
+      metadata: { role: "trainer", from_junior: data.id },
+    });
+    return { trainerId: profile.id as string };
   });
 
 /** Nur für Fehleinträge: löscht die Person samt ihrer Anwesenheiten. */
