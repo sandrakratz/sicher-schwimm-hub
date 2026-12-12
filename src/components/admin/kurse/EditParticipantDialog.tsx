@@ -133,27 +133,65 @@ export function EditParticipantDialog({
               const fromRequest = (
                 editPart.request_id ? (requestHealth[editPart.request_id] ?? "") : ""
               ).trim();
-              if (!fromRequest || (editPart.notes ?? "").includes(fromRequest)) return null;
+              if (!fromRequest) return null;
+              // Ausgeblendet: Trainer sehen nur noch den Hinweis zum Kind; die Anfrage bleibt unverändert.
+              if (editPart.request_health_hidden)
+                return (
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                    Der Text der Eltern aus dem Feld „Gesundheitshinweise“ der Anmeldung wird beim
+                    Kind nicht angezeigt.
+                    <Button
+                      type="button"
+                      variant="link"
+                      size="sm"
+                      className="h-auto p-0 text-xs"
+                      onClick={() =>
+                        setEditPart((p) => p && { ...p, request_health_hidden: false })
+                      }
+                    >
+                      Wieder anzeigen
+                    </Button>
+                  </div>
+                );
+              if ((editPart.notes ?? "").includes(fromRequest)) return null;
               return (
                 <div className="rounded-md border border-amber-300 bg-amber-50 p-2 text-sm">
                   <div className="text-xs font-medium text-amber-900">
-                    Gesundheitshinweise aus der Anmeldung
+                    Aus der Anmeldung, Feld „Gesundheitshinweise“ (sehen Trainer beim Kind)
                   </div>
                   <div className="whitespace-pre-wrap">{fromRequest}</div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="mt-2"
-                    onClick={() =>
-                      setEditPart(
-                        (p) =>
-                          p && { ...p, notes: combineChildHint(p.notes, fromRequest) ?? p.notes },
-                      )
-                    }
-                  >
-                    In den Hinweis zum Kind übernehmen
-                  </Button>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      title="Kopiert den Text in den Hinweis zum Kind. Dort kannst du ihn kürzen oder löschen."
+                      onClick={() =>
+                        setEditPart(
+                          (p) =>
+                            p && {
+                              ...p,
+                              notes: combineChildHint(p.notes, fromRequest) ?? p.notes,
+                              request_health_hidden: true,
+                            },
+                        )
+                      }
+                    >
+                      In den Hinweis zum Kind übernehmen
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      title="Trainer sehen diesen Text nicht mehr. Die Anfrage der Eltern bleibt unverändert."
+                      onClick={() => setEditPart((p) => p && { ...p, request_health_hidden: true })}
+                    >
+                      Beim Kind nicht anzeigen
+                    </Button>
+                  </div>
+                  <div className="mt-1 text-xs text-muted-foreground">
+                    Wirkt nach „Speichern“. Die Anfrage der Eltern bleibt unverändert.
+                  </div>
                 </div>
               );
             })()}

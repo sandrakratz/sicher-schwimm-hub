@@ -47,6 +47,8 @@ export type Participant = {
   payment_due_date?: string | null;
   parent_user_id: string | null;
   request_id: string | null;
+  /** Text aus der Anmeldung (course_requests.health_info) beim Kind ausgeblendet */
+  request_health_hidden?: boolean;
   payer_street?: string | null;
   payer_zip?: string | null;
   payer_city?: string | null;

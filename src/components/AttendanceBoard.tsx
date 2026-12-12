@@ -257,7 +257,7 @@ export function AttendanceBoard({
     (async () => {
       const { data } = await supabase
         .from("course_participants")
-        .select("id,participant_name,status,notes,paid,request_id")
+        .select("id,participant_name,status,notes,paid,request_id,request_health_hidden")
         .eq("course_id", courseId)
         .neq("status", "cancelled");
       const rows =
@@ -267,6 +267,7 @@ export function AttendanceBoard({
           notes: string | null;
           paid: boolean;
           request_id: string | null;
+          request_health_hidden: boolean;
         }[]) || [];
       // Gesundheitsangaben aus der Anmeldung dazunehmen (siehe combineChildHint)
       const requestIds = rows.map((p) => p.request_id).filter(Boolean) as string[];
@@ -286,7 +287,7 @@ export function AttendanceBoard({
             name: p.participant_name || "—",
             hint: combineChildHint(
               p.notes,
-              p.request_id ? healthByRequest.get(p.request_id) : null,
+              p.request_id && !p.request_health_hidden ? healthByRequest.get(p.request_id) : null,
             ),
             paid: p.paid,
           }))

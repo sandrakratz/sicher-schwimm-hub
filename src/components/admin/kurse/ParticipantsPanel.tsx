@@ -254,7 +254,11 @@ export function ParticipantsPanel({
                   course={course}
                   consent={list.consents[p.id]}
                   parentName={p.request_id ? list.requestParent[p.request_id] || null : null}
-                  health={p.request_id ? list.requestHealth[p.request_id] : null}
+                  health={
+                    p.request_id && !p.request_health_hidden
+                      ? list.requestHealth[p.request_id]
+                      : null
+                  }
                   onOpenRequest={openRequest}
                   onStatus={(s) => a.updateStatus(p, s)}
                   onTogglePaid={(paid) => a.togglePaid(p, paid)}
