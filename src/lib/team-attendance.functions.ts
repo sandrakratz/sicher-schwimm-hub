@@ -15,6 +15,7 @@ import {
   type HourlyRow,
   type StatSlot,
 } from "@/lib/hourly-stats";
+import { sessionTimes } from "@/lib/ics";
 
 const uuid = z.string().uuid();
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -267,7 +268,7 @@ export const listEventTeam = createServerFn({ method: "POST" })
         .eq("family_swim_event_id", event.id),
       admin
         .from("course_sessions")
-        .select("start_time,end_time,courses!inner(name,location)")
+        .select("start_time,end_time,courses!inner(name,location,schedule,duration)")
         .eq("session_date", event.event_date),
     ]);
     const trainerIds = [...new Set((roles ?? []).map((r: any) => r.user_id as string))];
@@ -276,15 +277,14 @@ export const listEventTeam = createServerFn({ method: "POST" })
       : { data: [] };
     const present = new Set((att ?? []).map((a: any) => a.junior_id ?? a.trainer_id));
     const loc = normLocation(event.location);
+    const eventStart = hhmm(event.start_time);
+    const eventEnd = hhmm(event.end_time);
     const parallel = (sessions ?? [])
-      .filter(
-        (s: any) =>
-          normLocation(s.courses?.location) === loc &&
-          s.start_time &&
-          s.end_time &&
-          s.start_time < event.end_time &&
-          s.end_time > event.start_time,
-      )
+      .filter((s: any) => {
+        if (normLocation(s.courses?.location) !== loc || !eventStart || !eventEnd) return false;
+        const t = sessionTimes(s, s.courses);
+        return !!t?.end && t.start < eventEnd && t.end > eventStart;
+      })
       .map((s: any) => String(s.courses.name));
     const trainers = (profiles ?? [])
       .map((p: any) => ({
@@ -392,7 +392,7 @@ export const getHourlyStats = createServerFn({ method: "POST" })
         fetchIn<any>(courseIds, (c, f, t) =>
           admin
             .from("courses")
-            .select("id,name,location,program_id,archived_at")
+            .select("id,name,location,schedule,duration,program_id,archived_at")
             .in("id", c)
             .order("id")
             .range(f, t),
@@ -510,11 +510,12 @@ export const getHourlyStats = createServerFn({ method: "POST" })
           String(p.created_at).slice(0, 10) <= s.session_date &&
           !recorded.has(p.id),
       ).length;
+      const times = sessionTimes(s, course);
       slots.push({
         location: course.location || "Ort nicht hinterlegt",
         date: s.session_date,
-        start: hhmm(s.start_time),
-        end: hhmm(s.end_time),
+        start: times?.start ?? null,
+        end: times?.end ?? null,
         label: course.name,
         persons,
         open,

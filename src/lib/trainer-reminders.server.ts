@@ -2,7 +2,7 @@
 // Server-only: Erinnerungs-Mails an Trainer:innen.
 // Täglich (Abend): Einsätze von morgen. Sonntags statt dessen die Wochenvorschau, dazu ablaufende Qualifikationen.
 import { fetchAll, fetchIn } from "@/lib/fetch-all";
-import { parseTimeRange } from "@/lib/ics";
+import { sessionTimes } from "@/lib/ics";
 import { todayBerlinIso } from "@/lib/format";
 import { addDays, longDate, timeText } from "@/lib/dienstplan";
 import {
@@ -86,12 +86,7 @@ export async function runTrainerReminders() {
   const unconfirmedBy = new Map<string, number>();
   const add = (trainer: string, s: any) => {
     const c = s.courses ?? {};
-    const t = s.start_time
-      ? {
-          start: String(s.start_time).slice(0, 5),
-          end: s.end_time ? String(s.end_time).slice(0, 5) : null,
-        }
-      : parseTimeRange(c.schedule, c.duration);
+    const t = sessionTimes(s, c);
     const list = byTrainer.get(trainer) ?? [];
     if (list.some((x) => x.id === s.id)) return;
     list.push({

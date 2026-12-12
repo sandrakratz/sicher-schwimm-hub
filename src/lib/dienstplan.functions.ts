@@ -3,7 +3,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { fetchAll, fetchIn } from "@/lib/fetch-all";
-import { parseTimeRange } from "@/lib/ics";
+import { sessionTimes } from "@/lib/ics";
 import { todayBerlinIso, fullName } from "@/lib/format";
 import { logAudit } from "@/lib/audit.server";
 import { assertAdmin, assertStaff, assertTeam, isStaff } from "@/lib/auth-guards.server";
@@ -66,15 +66,15 @@ const SESSION_SELECT =
 
 function toPlanSession(row: any): PlanSession {
   const c = row.courses ?? {};
-  const fallback = parseTimeRange(c.schedule, c.duration);
+  const times = sessionTimes(row, c);
   return {
     id: row.id,
     courseId: row.course_id,
     courseName: c.name ?? "Kurs",
     location: c.location ?? null,
     date: row.session_date,
-    start: row.start_time ? String(row.start_time).slice(0, 5) : (fallback?.start ?? null),
-    end: row.end_time ? String(row.end_time).slice(0, 5) : (fallback?.end ?? null),
+    start: times?.start ?? null,
+    end: times?.end ?? null,
     index: row.session_index,
     needed: c.trainers_needed ?? 2,
     fixedIds: c.trainer_id ? [c.trainer_id] : [],

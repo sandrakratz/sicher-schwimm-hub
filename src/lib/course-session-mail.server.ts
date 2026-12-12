@@ -1,5 +1,5 @@
 // Termine eines Kurses für Mails (Terminliste und Kalenderlink in Bestätigung/Zuteilung).
-import { parseTimeRange } from "@/lib/ics";
+import { sessionTimes } from "@/lib/ics";
 
 const SITE_BASE_URL = "https://sicher-schwimmen.com";
 
@@ -21,12 +21,10 @@ export async function loadCourseSessionsForMail(
     .order("session_date", { ascending: true })
     .order("session_index", { ascending: true });
   if (error || !data) return [];
-  const fallback = parseTimeRange(schedule ?? null);
-  return data.map((s: any) => ({
-    date: s.session_date as string,
-    start: s.start_time ? String(s.start_time).slice(0, 5) : (fallback?.start ?? null),
-    end: s.end_time ? String(s.end_time).slice(0, 5) : (fallback?.end ?? null),
-  }));
+  return data.map((s: any) => {
+    const t = sessionTimes(s, { schedule });
+    return { date: s.session_date as string, start: t?.start ?? null, end: t?.end ?? null };
+  });
 }
 
 export function courseIcsUrl(courseId: string): string {
