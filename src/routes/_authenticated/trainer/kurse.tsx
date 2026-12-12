@@ -52,7 +52,7 @@ export const Route = createFileRoute("/_authenticated/trainer/kurse")({
   component: Page,
   head: () => ({
     meta: [
-      { title: "Kurse & Anwesenheit – Trainerbereich | Sicher Schwimmen e.V." },
+      { title: "Kurse – Trainerbereich | Sicher Schwimmen e.V." },
       {
         name: "description",
         content: "Teilnehmerinformationen zu den eigenen zugeteilten Kursen.",
@@ -257,7 +257,7 @@ function Page() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-2xl font-bold">Kurse &amp; Anwesenheit</h1>
+        <h1 className="text-2xl font-bold">Kurse</h1>
         <p className="text-sm text-muted-foreground">
           Kurs wählen – darunter Anwesenheit, Zeitnahme, Ergebnisse und deine eigene Anwesenheit.
         </p>

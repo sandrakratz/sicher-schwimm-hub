@@ -30,7 +30,7 @@ export const Route = createFileRoute("/_authenticated/trainer/mitglieder")({
   component: Page,
   head: () => ({
     meta: [
-      { title: "Vereinsmitglieder – Trainerbereich | Sicher Schwimmen e.V." },
+      { title: "Mitgliederliste – Trainerbereich | Sicher Schwimmen e.V." },
       {
         name: "description",
         content: "Interne Übersicht aller aktiven Vereinsmitglieder inklusive Familienmitgliedern.",
@@ -93,7 +93,7 @@ function Page() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-bold text-primary-deep sm:text-3xl">
-            Vereinsmitglieder
+            Mitgliederliste
           </h1>
           <p className="text-sm text-muted-foreground">
             Aktive Mitgliedschaften inkl. Familienmitgliedern (nur Ansicht, keine Bankdaten).

@@ -4,13 +4,13 @@ import { useReplacementCount } from "@/lib/use-replacement-count";
 
 const SHORT_LABEL: Record<string, string> = {
   "/trainer": "Heute",
-  "/trainer/verfuegbarkeit": "Zeiten",
+  "/trainer/verfuegbarkeit": "Einsätze",
   "/trainer/kurse": "Kurse",
   "/trainer/abnahme": "Abnahme",
   "/trainer/ich": "Ich",
 };
 
-// Unten ist Platz für fünf Punkte; „Vereinsmitglieder“ ist über „Ich“ erreichbar.
+// Unten ist Platz für fünf Punkte; Statistik und Mitgliederliste sind über „Ich“ erreichbar.
 const MOBILE_ITEMS = trainerNav.filter((n) => n.to in SHORT_LABEL);
 
 /**

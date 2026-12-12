@@ -39,7 +39,7 @@ export const Route = createFileRoute("/_authenticated/trainer/abnahme")({
   component: Page,
   head: () => ({
     meta: [
-      { title: "Abzeichen abnehmen – Trainerbereich | Sicher Schwimmen e.V." },
+      { title: "Abnahme – Trainerbereich | Sicher Schwimmen e.V." },
       { name: "robots", content: "noindex, nofollow" },
     ],
   }),
@@ -166,9 +166,7 @@ function Page() {
   return (
     <div className="max-w-3xl space-y-4">
       <div>
-        <h1 className="font-display text-2xl font-bold text-primary-deep sm:text-3xl">
-          Abzeichen abnehmen
-        </h1>
+        <h1 className="font-display text-2xl font-bold text-primary-deep sm:text-3xl">Abnahme</h1>
         <p className="text-sm text-muted-foreground">
           Für Kinder ohne Kursbuchung, z. B. aus anderen Schwimmschulen. Die Abnahme erscheint im
           Prüfungsprotokoll des Kurses dieses Tages oder in einem eigenen Protokoll für den
