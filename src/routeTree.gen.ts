@@ -104,6 +104,7 @@ import { Route as AuthenticatedAdminKursCourseIdRouteImport } from './routes/_au
 import { Route as AuthenticatedAdminKursangebotProgramIdRouteImport } from './routes/_authenticated/admin/kursangebot.$programId'
 import { Route as AuthenticatedTrainerAbzeichenCourseIdRouteImport } from './routes/_authenticated/trainer/abzeichen.$courseId'
 import { Route as ApiPublicHooksBadgePrepReminderRouteImport } from './routes/api/public/hooks/badge-prep-reminder'
+import { Route as ApiPublicHooksBirthdayGreetingRouteImport } from './routes/api/public/hooks/birthday-greeting'
 import { Route as ApiPublicHooksCourseStartReminderRouteImport } from './routes/api/public/hooks/course-start-reminder'
 import { Route as ApiPublicHooksDailyDigestRouteImport } from './routes/api/public/hooks/daily-digest'
 import { Route as ApiPublicHooksMajorityNoticeRouteImport } from './routes/api/public/hooks/majority-notice'
@@ -637,6 +638,12 @@ const ApiPublicHooksBadgePrepReminderRoute =
     path: '/api/public/hooks/badge-prep-reminder',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksBirthdayGreetingRoute =
+  ApiPublicHooksBirthdayGreetingRouteImport.update({
+    id: '/api/public/hooks/birthday-greeting',
+    path: '/api/public/hooks/birthday-greeting',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksCourseStartReminderRoute =
   ApiPublicHooksCourseStartReminderRouteImport.update({
     id: '/api/public/hooks/course-start-reminder',
@@ -787,6 +794,7 @@ export interface FileRoutesByFullPath {
   '/admin/kursangebot/$programId': typeof AuthenticatedAdminKursangebotProgramIdRoute
   '/trainer/abzeichen/$courseId': typeof AuthenticatedTrainerAbzeichenCourseIdRoute
   '/api/public/hooks/badge-prep-reminder': typeof ApiPublicHooksBadgePrepReminderRoute
+  '/api/public/hooks/birthday-greeting': typeof ApiPublicHooksBirthdayGreetingRoute
   '/api/public/hooks/course-start-reminder': typeof ApiPublicHooksCourseStartReminderRoute
   '/api/public/hooks/daily-digest': typeof ApiPublicHooksDailyDigestRoute
   '/api/public/hooks/majority-notice': typeof ApiPublicHooksMajorityNoticeRoute
@@ -891,6 +899,7 @@ export interface FileRoutesByTo {
   '/admin/kursangebot/$programId': typeof AuthenticatedAdminKursangebotProgramIdRoute
   '/trainer/abzeichen/$courseId': typeof AuthenticatedTrainerAbzeichenCourseIdRoute
   '/api/public/hooks/badge-prep-reminder': typeof ApiPublicHooksBadgePrepReminderRoute
+  '/api/public/hooks/birthday-greeting': typeof ApiPublicHooksBirthdayGreetingRoute
   '/api/public/hooks/course-start-reminder': typeof ApiPublicHooksCourseStartReminderRoute
   '/api/public/hooks/daily-digest': typeof ApiPublicHooksDailyDigestRoute
   '/api/public/hooks/majority-notice': typeof ApiPublicHooksMajorityNoticeRoute
@@ -998,6 +1007,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/kursangebot/$programId': typeof AuthenticatedAdminKursangebotProgramIdRoute
   '/_authenticated/trainer/abzeichen/$courseId': typeof AuthenticatedTrainerAbzeichenCourseIdRoute
   '/api/public/hooks/badge-prep-reminder': typeof ApiPublicHooksBadgePrepReminderRoute
+  '/api/public/hooks/birthday-greeting': typeof ApiPublicHooksBirthdayGreetingRoute
   '/api/public/hooks/course-start-reminder': typeof ApiPublicHooksCourseStartReminderRoute
   '/api/public/hooks/daily-digest': typeof ApiPublicHooksDailyDigestRoute
   '/api/public/hooks/majority-notice': typeof ApiPublicHooksMajorityNoticeRoute
@@ -1105,6 +1115,7 @@ export interface FileRouteTypes {
     | '/admin/kursangebot/$programId'
     | '/trainer/abzeichen/$courseId'
     | '/api/public/hooks/badge-prep-reminder'
+    | '/api/public/hooks/birthday-greeting'
     | '/api/public/hooks/course-start-reminder'
     | '/api/public/hooks/daily-digest'
     | '/api/public/hooks/majority-notice'
@@ -1209,6 +1220,7 @@ export interface FileRouteTypes {
     | '/admin/kursangebot/$programId'
     | '/trainer/abzeichen/$courseId'
     | '/api/public/hooks/badge-prep-reminder'
+    | '/api/public/hooks/birthday-greeting'
     | '/api/public/hooks/course-start-reminder'
     | '/api/public/hooks/daily-digest'
     | '/api/public/hooks/majority-notice'
@@ -1315,6 +1327,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/kursangebot/$programId'
     | '/_authenticated/trainer/abzeichen/$courseId'
     | '/api/public/hooks/badge-prep-reminder'
+    | '/api/public/hooks/birthday-greeting'
     | '/api/public/hooks/course-start-reminder'
     | '/api/public/hooks/daily-digest'
     | '/api/public/hooks/majority-notice'
@@ -1368,6 +1381,7 @@ export interface RootRouteChildren {
   ApiPublicSubmitCancellationRoute: typeof ApiPublicSubmitCancellationRoute
   ApiPublicTrainerIcsRoute: typeof ApiPublicTrainerIcsRoute
   ApiPublicHooksBadgePrepReminderRoute: typeof ApiPublicHooksBadgePrepReminderRoute
+  ApiPublicHooksBirthdayGreetingRoute: typeof ApiPublicHooksBirthdayGreetingRoute
   ApiPublicHooksCourseStartReminderRoute: typeof ApiPublicHooksCourseStartReminderRoute
   ApiPublicHooksDailyDigestRoute: typeof ApiPublicHooksDailyDigestRoute
   ApiPublicHooksMajorityNoticeRoute: typeof ApiPublicHooksMajorityNoticeRoute
@@ -2046,6 +2060,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksBadgePrepReminderRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/birthday-greeting': {
+      id: '/api/public/hooks/birthday-greeting'
+      path: '/api/public/hooks/birthday-greeting'
+      fullPath: '/api/public/hooks/birthday-greeting'
+      preLoaderRoute: typeof ApiPublicHooksBirthdayGreetingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/course-start-reminder': {
       id: '/api/public/hooks/course-start-reminder'
       path: '/api/public/hooks/course-start-reminder'
@@ -2296,6 +2317,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicSubmitCancellationRoute: ApiPublicSubmitCancellationRoute,
   ApiPublicTrainerIcsRoute: ApiPublicTrainerIcsRoute,
   ApiPublicHooksBadgePrepReminderRoute: ApiPublicHooksBadgePrepReminderRoute,
+  ApiPublicHooksBirthdayGreetingRoute: ApiPublicHooksBirthdayGreetingRoute,
   ApiPublicHooksCourseStartReminderRoute:
     ApiPublicHooksCourseStartReminderRoute,
   ApiPublicHooksDailyDigestRoute: ApiPublicHooksDailyDigestRoute,
