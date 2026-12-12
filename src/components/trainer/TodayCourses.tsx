@@ -19,10 +19,13 @@ import { cn } from "@/lib/utils";
 const isoWeekday = (dateIso: string) =>
   new Date(`${dateIso.slice(0, 10)}T12:00:00Z`).getUTCDay() || 7;
 
-/** Läuft der Kurs heute? Eigener Kurs, heutiger Wochentag, innerhalb der Kurslaufzeit, mit Kindern. */
+/**
+ * Läuft der Kurs heute? Heutiger Wochentag, innerhalb der Kurslaufzeit, mit Kindern. Der Vorstand
+ * bekommt vom Server zusätzlich die Kurse, in denen er nicht eingeteilt ist (`supporting`), und
+ * sieht so alle Kurse des Tages.
+ */
 function runsToday(c: TrainerCourse, today: string): boolean {
   return (
-    !c.supporting &&
     c.weekdays.includes(isoWeekday(today)) &&
     (c.starts_on == null || c.starts_on.slice(0, 10) <= today) &&
     (c.ends_on == null || c.ends_on.slice(0, 10) >= today) &&
@@ -118,6 +121,7 @@ export function TodayCourses({ today }: { today: string }) {
           course={course}
           onParticipantChange={applyParticipant}
           onReload={async () => setCourses(await load())}
+          variant="heute"
         />
       )}
       {event && <FamilySwimDay key={event.id} event={event} open onSaved={applySwim} />}
