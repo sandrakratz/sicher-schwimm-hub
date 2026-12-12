@@ -158,13 +158,19 @@ export type TeamMember = {
   id: string;
   name: string;
   present: boolean;
+  /** Nur Juniortrainer:innen am Kurstermin: für die Sortierung auf „Heute“. */
+  firstName?: string;
+  lastName?: string;
+  dob?: string | null;
+  /** Einsätze in den letzten 90 Tagen. */
+  visits?: number;
 };
 
 /** Juniortrainer:innen, die am Tag mithelfen (nicht vorher beendet). */
 async function juniorsOn(admin: any, day: string) {
   const { data, error } = await admin
     .from("junior_trainers")
-    .select("id,first_name,last_name,ended_at")
+    .select("id,first_name,last_name,date_of_birth,ended_at")
     .order("first_name");
   if (error) throw new Error(error.message);
   return (data ?? []).filter((j: any) => !j.ended_at || String(j.ended_at).slice(0, 10) >= day);
@@ -201,11 +207,24 @@ export const listSessionJuniors = createServerFn({ method: "POST" })
       .eq("session_id", session.id)
       .not("junior_id", "is", null);
     const present = new Set((att ?? []).map((a: any) => a.junior_id));
+    // Wie oft war wer in den letzten 90 Tagen dabei? (Kurse und Mitgliederschwimmen)
+    const since = new Date(Date.now() - 90 * 24 * 3600 * 1000).toISOString();
+    const { data: recent } = await admin
+      .from("team_attendance")
+      .select("junior_id")
+      .not("junior_id", "is", null)
+      .gte("recorded_at", since);
+    const visits = new Map<string, number>();
+    for (const r of recent ?? []) visits.set(r.junior_id, (visits.get(r.junior_id) ?? 0) + 1);
     return juniors.map((j: any) => ({
       kind: "junior" as const,
       id: j.id,
       name: fullName(j.first_name, j.last_name),
       present: present.has(j.id),
+      firstName: String(j.first_name ?? "").trim(),
+      lastName: String(j.last_name ?? "").trim(),
+      dob: j.date_of_birth ?? null,
+      visits: visits.get(j.id) ?? 0,
     }));
   });
 

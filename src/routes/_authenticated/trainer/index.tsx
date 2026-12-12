@@ -5,7 +5,6 @@ import { Card, CardContent } from "@/components/ui/card";
 import { ArrowRight } from "lucide-react";
 import { OpenAvailabilityNotice } from "@/components/OpenAvailabilityNotice";
 import { getMyPayoutDetails } from "@/lib/trainer-payout.functions";
-import { WeekShifts } from "@/components/trainer/WeekShifts";
 import { TodayCourses } from "@/components/trainer/TodayCourses";
 import { OfflineToday } from "@/components/trainer/OfflineToday";
 import { toast } from "sonner";
@@ -96,6 +95,7 @@ function OnlineHome() {
 
       <OpenAvailabilityNotice />
       <PayoutIbanNotice />
+      {!loading && me && <UnconfirmedNotice sessionIds={upcoming.map((r) => r.id)} me={me} />}
 
       {replacementCount > 0 && (
         <Card className="border-0 bg-warning/15 shadow-soft">
@@ -118,8 +118,6 @@ function OnlineHome() {
 
       <TodayCourses today={today} />
 
-      <WeekShifts rows={upcoming} me={me} today={today} loading={loading} />
-
       <Link
         to="/trainer/statistik"
         className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary underline"
@@ -128,6 +126,50 @@ function OnlineHome() {
         <ArrowRight className="h-4 w-4" aria-hidden="true" />
       </Link>
     </div>
+  );
+}
+
+/** Hinweis auf noch nicht bestätigte Einsätze; Bestätigen und Absagen geht unter „Einsätze“. */
+function UnconfirmedNotice({ sessionIds, me }: { sessionIds: string[]; me: string }) {
+  const [count, setCount] = useState(0);
+  const key = sessionIds.join(",");
+  useEffect(() => {
+    if (!key) return;
+    void (async () => {
+      // Spalte confirmed_at kann fehlen, solange die Migration nicht eingespielt ist: dann kein Hinweis.
+      type Row = { session_id: string; confirmed_at: string | null };
+      const { data, error } = await (
+        supabase as unknown as {
+          from: (t: string) => {
+            select: (c: string) => {
+              eq: (k: string, v: string) => Promise<{ data: Row[] | null; error: unknown }>;
+            };
+          };
+        }
+      )
+        .from("course_session_assignments")
+        .select("session_id,confirmed_at")
+        .eq("trainer_id", me);
+      if (error) return;
+      const upcoming = new Set(key.split(","));
+      setCount((data ?? []).filter((r) => !r.confirmed_at && upcoming.has(r.session_id)).length);
+    })();
+  }, [key, me]);
+  if (count === 0) return null;
+  return (
+    <Card className="border-0 bg-warning/15 shadow-soft">
+      <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
+        <div className="text-sm font-semibold text-primary-deep">
+          {count} Einsatz{count === 1 ? "" : "e"} noch bestätigen
+        </div>
+        <Link
+          to="/trainer/verfuegbarkeit"
+          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground"
+        >
+          Zu den Einsätzen <ArrowRight className="h-4 w-4" aria-hidden="true" />
+        </Link>
+      </CardContent>
+    </Card>
   );
 }
 
