@@ -474,8 +474,8 @@ function AttendanceList({ id }: { id: string }) {
         return (
           <div key={year}>
             <div className="text-sm font-semibold">
-              {year}: {entries.length} Termine ({courses} Kurs, {entries.length - courses}{" "}
-              Mitgliederschwimmen)
+              {year}: {entries.length} {entries.length === 1 ? "Termin" : "Termine"} ({courses}{" "}
+              Kurs, {entries.length - courses} Mitgliederschwimmen)
             </div>
             <table className="mt-1 w-full text-sm">
               <tbody>
