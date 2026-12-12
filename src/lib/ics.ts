@@ -41,6 +41,22 @@ export function parseTimeRange(
   };
 }
 
+/**
+ * Uhrzeit eines Kurstermins: Die Zeit am Termin hat Vorrang, sonst gilt der Zeitplan des Kurses
+ * (Feld „Zeitplan“, z. B. „Sa 12:00–12:45 Uhr“). Viele Termine haben keine eigene Uhrzeit.
+ */
+export function sessionTimes(
+  session: { start_time?: string | null; end_time?: string | null },
+  course?: { schedule?: string | null; duration?: string | null } | null,
+): { start: string; end: string | null } | null {
+  const fallback = parseTimeRange(course?.schedule, course?.duration);
+  if (!session.start_time) return fallback;
+  return {
+    start: String(session.start_time).slice(0, 5),
+    end: session.end_time ? String(session.end_time).slice(0, 5) : (fallback?.end ?? null),
+  };
+}
+
 export function icsLocal(dateStr: string, time: string): string {
   return `${dateStr.replace(/-/g, "")}T${time.replace(":", "")}00`;
 }

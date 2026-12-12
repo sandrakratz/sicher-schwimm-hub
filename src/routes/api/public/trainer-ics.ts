@@ -20,7 +20,7 @@ export const Route = createFileRoute("/api/public/trainer-ics")({
         const me = row.trainer_id as string;
 
         const { fetchAll, fetchIn } = await import("@/lib/fetch-all");
-        const { buildIcs, parseTimeRange } = await import("@/lib/ics");
+        const { buildIcs, sessionTimes } = await import("@/lib/ics");
         const from = new Date(Date.now() - 14 * 864e5).toISOString().slice(0, 10);
         const SELECT =
           "id,session_index,session_date,start_time,end_time,courses(name,location,schedule,duration,archived_at)";
@@ -77,12 +77,7 @@ export const Route = createFileRoute("/api/public/trainer-ics")({
           .sort((x, y) => x.session_date.localeCompare(y.session_date))
           .map((s) => {
             const course = s.courses ?? {};
-            const t = s.start_time
-              ? {
-                  start: String(s.start_time).slice(0, 5),
-                  end: s.end_time ? String(s.end_time).slice(0, 5) : null,
-                }
-              : parseTimeRange(course.schedule, course.duration);
+            const t = sessionTimes(s, course);
             return {
               id: `einsatz-${s.id}`,
               date: s.session_date as string,

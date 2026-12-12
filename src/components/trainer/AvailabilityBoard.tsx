@@ -22,7 +22,7 @@ import {
 } from "lucide-react";
 import { formatDateBerlin, todayBerlinIso } from "@/lib/format";
 import { fetchAll, fetchIn } from "@/lib/fetch-all";
-import { buildIcs, googleCalendarUrl, parseTimeRange, type CalendarItem } from "@/lib/ics";
+import { buildIcs, googleCalendarUrl, sessionTimes, type CalendarItem } from "@/lib/ics";
 import { EventShiftSignups } from "@/components/admin/EventShiftSignups";
 import { ProgramPreferences } from "@/components/trainer/ProgramPreferences";
 import { TrainerSettings } from "@/components/trainer/TrainerSettings";
@@ -68,16 +68,9 @@ function weekday(dateStr: string): string {
 // Kalenderlogik (ICS, Zeiten, Google-Links) liegt zentral in @/lib/ics.
 
 /** Termin-Zeiten (intern, für Trainer:innen) haben Vorrang; sonst die Zeiten aus dem Zeitplan des Kurses. */
-function sessionTimes(s: SessionRow, c?: CourseRow) {
-  if (s.start_time) {
-    return {
-      start: s.start_time.slice(0, 5),
-      end: s.end_time
-        ? s.end_time.slice(0, 5)
-        : (parseTimeRange(c?.schedule, c?.duration)?.end ?? s.start_time.slice(0, 5)),
-    };
-  }
-  return parseTimeRange(c?.schedule, c?.duration);
+function sessionRange(s: SessionRow, c?: CourseRow) {
+  const t = sessionTimes(s, c);
+  return t ? { start: t.start, end: t.end ?? t.start } : null;
 }
 
 export function AvailabilityBoard() {
@@ -310,7 +303,7 @@ export function AvailabilityBoard() {
       )
       .map<CalendarItem>((s) => {
         const c = courses[s.course_id];
-        const t = sessionTimes(s, c);
+        const t = sessionRange(s, c);
         return {
           id: `${s.id}-${mode}`,
           date: s.session_date,
@@ -349,7 +342,7 @@ export function AvailabilityBoard() {
 
   function googleLink(s: SessionRow): string {
     const c = courses[s.course_id];
-    const t = sessionTimes(s, c);
+    const t = sessionRange(s, c);
     return googleCalendarUrl({
       id: s.id,
       date: s.session_date,

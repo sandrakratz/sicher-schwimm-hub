@@ -11,7 +11,7 @@ import { confirmAssignments } from "@/lib/trainer-extras.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { Badge } from "@/components/ui/badge";
 import { addDays, mondayOf, shortDate, timeText } from "@/lib/dienstplan";
-import { parseTimeRange } from "@/lib/ics";
+import { sessionTimes } from "@/lib/ics";
 import { todayBerlinIso } from "@/lib/format";
 
 export type ShiftSession = {
@@ -84,9 +84,7 @@ export function MyShifts({
 
   const label = (s: ShiftSession) => {
     const c = courses[s.course_id];
-    const t = s.start_time
-      ? { start: s.start_time.slice(0, 5), end: s.end_time?.slice(0, 5) ?? null }
-      : parseTimeRange(c?.schedule, c?.duration);
+    const t = sessionTimes(s, c);
     return {
       when: `${shortDate(s.session_date)} · ${timeText({ start: t?.start ?? null, end: t?.end ?? null })}`,
       what: `${c?.name ?? "Kurs"} (${s.session_index}. Termin)${c?.location ? ` · ${c.location}` : ""}`,
