@@ -6,6 +6,7 @@ import { ArrowRight } from "lucide-react";
 import { OpenAvailabilityNotice } from "@/components/OpenAvailabilityNotice";
 import { getMyPayoutDetails } from "@/lib/trainer-payout.functions";
 import { WeekShifts } from "@/components/trainer/WeekShifts";
+import { TodayCourses } from "@/components/trainer/TodayCourses";
 import { useMySessions } from "@/components/trainer/useMySessions";
 import { useReplacementCount } from "@/lib/use-replacement-count";
 
@@ -33,8 +34,9 @@ export const Route = createFileRoute("/_authenticated/trainer/")({
 });
 
 /**
- * „Heute“: nur das, was jetzt ansteht – Hinweise, die eine Handlung brauchen, und die Einsätze
- * dieser Woche. Alle Einsätze und Ersatzanfragen stehen unter „Zeiten“, Persönliches unter „Ich“.
+ * „Heute“: was jetzt ansteht – Hinweise, die eine Handlung brauchen, am Kurstag die heutigen Kurse
+ * zum Abhaken mit den Zahlen für das Bad, dann die Einsätze dieser Woche. Alle Einsätze und
+ * Ersatzanfragen stehen unter „Einsätze“, Persönliches unter „Ich“.
  */
 function TrainerHome() {
   const { upcoming, me, loading, today } = useMySessions();
@@ -65,6 +67,8 @@ function TrainerHome() {
           </CardContent>
         </Card>
       )}
+
+      <TodayCourses today={today} />
 
       <WeekShifts rows={upcoming} me={me} today={today} loading={loading} />
 
