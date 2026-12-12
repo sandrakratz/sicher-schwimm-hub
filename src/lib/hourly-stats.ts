@@ -44,49 +44,50 @@ export const normLocation = (s: string | null | undefined) =>
     .trim()
     .toLowerCase();
 
+const pad = (n: number) => String(n).padStart(2, "0");
+const minutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+
+/** Volle Uhrzeit-Stunden, in die ein Termin hineinreicht, z. B. 11:30–12:15 → [11, 12]. */
+export function hoursOf(start: string, end: string): number[] {
+  const from = Math.floor(minutes(start) / 60);
+  const to = Math.ceil(minutes(end) / 60);
+  const out: number[] = [];
+  for (let h = from; h < Math.max(to, from + 1); h++) out.push(h);
+  return out;
+}
+
 /**
- * Fasst Termine am selben Ort und Tag zusammen, deren Zeiten sich überschneiden, und zählt jede
- * Person einmal. Termine ohne Uhrzeit bleiben einzeln. Neueste Tage zuerst, am Tag nach Uhrzeit.
+ * Zählt je Ort, Tag und voller Stunde (11:00–12:00, 12:00–13:00 …), wer im Bad war: alle Termine,
+ * die in diese Stunde hineinreichen, zusammen; jede Person einmal. Termine ohne Uhrzeit stehen
+ * einzeln. Neueste Tage zuerst, am Tag nach Uhrzeit.
  */
 export function buildHourlyStats(slots: StatSlot[]): HourlyRow[] {
-  const groups = new Map<string, StatSlot[]>();
+  const buckets = new Map<string, { hour: number | null; slots: StatSlot[] }>();
+  let untimed = 0;
   for (const s of slots) {
-    const k = `${s.date}|${normLocation(s.location)}`;
-    groups.set(k, [...(groups.get(k) ?? []), s]);
+    const hours = s.start && s.end ? hoursOf(s.start, s.end) : [null];
+    for (const h of hours) {
+      const k = `${s.date}|${normLocation(s.location)}|${h ?? `ohne-${untimed++}`}`;
+      const b = buckets.get(k) ?? { hour: h, slots: [] };
+      b.slots.push(s);
+      buckets.set(k, b);
+    }
   }
   const rows: HourlyRow[] = [];
-  for (const list of groups.values()) {
-    const timed = list
-      .filter((s) => s.start && s.end)
-      .sort((a, b) => a.start!.localeCompare(b.start!));
-    const clusters: StatSlot[][] = [];
-    let end = "";
-    for (const s of timed) {
-      const last = clusters[clusters.length - 1];
-      if (last && s.start! < end) {
-        last.push(s);
-        if (s.end! > end) end = s.end!;
-      } else {
-        clusters.push([s]);
-        end = s.end!;
-      }
-    }
-    for (const s of list.filter((x) => !(x.start && x.end))) clusters.push([s]);
-    for (const c of clusters) {
-      const people = new Map<string, boolean>();
-      for (const s of c) for (const p of s.persons) people.set(p.key, p.adult);
-      const adults = [...people.values()].filter(Boolean).length;
-      rows.push({
-        location: c[0]!.location,
-        date: c[0]!.date,
-        start: c[0]!.start,
-        end: c.reduce<string | null>((m, s) => (s.end && (!m || s.end > m) ? s.end : m), null),
-        labels: [...new Set(c.map((s) => s.label))],
-        children: people.size - adults,
-        adults,
-        open: c.reduce((n, s) => n + s.open, 0),
-      });
-    }
+  for (const { hour, slots: c } of buckets.values()) {
+    const people = new Map<string, boolean>();
+    for (const s of c) for (const p of s.persons) people.set(p.key, p.adult);
+    const adults = [...people.values()].filter(Boolean).length;
+    rows.push({
+      location: c[0]!.location,
+      date: c[0]!.date,
+      start: hour == null ? null : `${pad(hour)}:00`,
+      end: hour == null ? null : `${pad(hour + 1)}:00`,
+      labels: [...new Set(c.map((s) => s.label))],
+      children: people.size - adults,
+      adults,
+      open: c.reduce((n, s) => n + s.open, 0),
+    });
   }
   return rows.sort(
     (a, b) =>
