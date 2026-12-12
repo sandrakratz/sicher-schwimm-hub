@@ -7,11 +7,16 @@ import { OpenAvailabilityNotice } from "@/components/OpenAvailabilityNotice";
 import { getMyPayoutDetails } from "@/lib/trainer-payout.functions";
 import { WeekShifts } from "@/components/trainer/WeekShifts";
 import { TodayCourses } from "@/components/trainer/TodayCourses";
+import { OfflineToday } from "@/components/trainer/OfflineToday";
+import { toast } from "sonner";
 import { useMySessions } from "@/components/trainer/useMySessions";
 import { useReplacementCount } from "@/lib/use-replacement-count";
 
 export const Route = createFileRoute("/_authenticated/trainer/")({
   beforeLoad: async () => {
+    // Ohne Netz keine Rollenprüfung am Server möglich: „Heute“ zeigt dann nur, was auf diesem Gerät
+    // gespeichert ist (Anmeldung prüft schon das übergeordnete Layout).
+    if (typeof navigator !== "undefined" && !navigator.onLine) return;
     const { assertHasAnyRole } = await import("@/lib/role-guard");
     const { redirect } = await import("@tanstack/react-router");
     try {
@@ -39,8 +44,51 @@ export const Route = createFileRoute("/_authenticated/trainer/")({
  * Ersatzanfragen stehen unter „Einsätze“, Persönliches unter „Ich“.
  */
 function TrainerHome() {
+  const online = useOnline();
+  if (!online)
+    return (
+      <div className="max-w-4xl space-y-4">
+        <h1 className="font-display text-2xl font-bold text-primary-deep sm:text-3xl">Heute</h1>
+        <p className="text-sm text-muted-foreground">
+          Kein Netz: Du siehst die auf diesem Gerät gespeicherten Einsätze. Abgehaktes wird
+          übertragen, sobald wieder Netz da ist.
+        </p>
+        <OfflineToday />
+      </div>
+    );
+  return <OnlineHome />;
+}
+
+/** Online oder nicht? Folgt den Ereignissen des Browsers. */
+function useOnline() {
+  const [online, setOnline] = useState(true);
+  useEffect(() => {
+    setOnline(navigator.onLine);
+    const on = () => setOnline(true);
+    const off = () => setOnline(false);
+    window.addEventListener("online", on);
+    window.addEventListener("offline", off);
+    return () => {
+      window.removeEventListener("online", on);
+      window.removeEventListener("offline", off);
+    };
+  }, []);
+  return online;
+}
+
+function OnlineHome() {
   const { upcoming, me, loading, today } = useMySessions();
   const replacementCount = useReplacementCount(true);
+  // Offline Abgehaktes, das noch auf dem Gerät wartet, beim Öffnen übertragen.
+  useEffect(() => {
+    void (async () => {
+      const { listQueue } = await import("@/lib/offline-store");
+      if ((await listQueue()).length === 0) return;
+      const { syncQueue } = await import("@/lib/offline-sync");
+      const r = await syncQueue();
+      if (r.sent > 0) toast.success(`${r.sent} offline erfasste Einträge übertragen.`);
+    })().catch(() => {});
+  }, []);
 
   return (
     <div className="max-w-4xl space-y-4">
