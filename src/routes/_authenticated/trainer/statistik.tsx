@@ -48,9 +48,9 @@ function Page() {
       <div>
         <h1 className="font-display text-2xl font-bold text-primary-deep sm:text-3xl">Statistik</h1>
         <p className="text-sm text-muted-foreground">
-          Wie viele Kinder und Erwachsene pro Stunde im Bad waren: alle parallelen Kurse und das
-          Mitgliederschwimmen zusammen, mit Trainer:innen und Juniortrainer:innen. Gezählt wird, wer
-          als anwesend abgehakt ist.
+          Nutzerstatistik für die Bäder: je Tag und Stunde alle Anwesenden, getrennt nach Kindern
+          und Erwachsenen. Kurse, Mitgliederschwimmen, Trainer:innen und Juniortrainer:innen sind
+          schon enthalten, jede Person zählt einmal. Gezählt wird, wer als anwesend abgehakt ist.
         </p>
       </div>
 
@@ -84,9 +84,14 @@ function Page() {
           In diesem Monat gab es bisher keine Termine.
         </p>
       ) : (
-        <div className="space-y-2">
-          {data.map((r) => (
-            <StatRow key={`${r.date}-${r.location}-${r.start}-${r.labels.join()}`} row={r} />
+        <div className="space-y-3">
+          {groupByDay(data).map((g) => (
+            <DayCard
+              key={`${g.date}|${g.location}`}
+              date={g.date}
+              location={g.location}
+              rows={g.rows}
+            />
           ))}
         </div>
       )}
@@ -94,34 +99,63 @@ function Page() {
   );
 }
 
-function StatRow({ row }: { row: HourlyRow }) {
+/** Ein Block je Tag und Bad; die Stunden darunter (Reihenfolge wie vom Server: neueste Tage zuerst). */
+function groupByDay(rows: HourlyRow[]) {
+  const map = new Map<string, { date: string; location: string; rows: HourlyRow[] }>();
+  for (const r of rows) {
+    const k = `${r.date}|${r.location}`;
+    const g = map.get(k) ?? { date: r.date, location: r.location, rows: [] };
+    g.rows.push(r);
+    map.set(k, g);
+  }
+  // Neueste Tage zuerst, am Tag nach Bad; die Stunden aufsteigend
+  return [...map.values()]
+    .sort((a, b) => b.date.localeCompare(a.date) || a.location.localeCompare(b.location))
+    .map((g) => ({
+      ...g,
+      rows: g.rows.sort((a, b) => (a.start ?? "99").localeCompare(b.start ?? "99")),
+    }));
+}
+
+function DayCard({ date, location, rows }: { date: string; location: string; rows: HourlyRow[] }) {
   return (
     <Card className="border-0 shadow-soft">
-      <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
-        <div className="min-w-0">
-          <div className="font-semibold">
-            {formatWeekdayLong(row.date)}
-            {row.start ? ` · ${row.start}–${row.end} Uhr` : ""}
-          </div>
-          <div className="text-sm text-muted-foreground">
-            {row.location} · {row.labels.join(", ")}
-          </div>
-          {row.open > 0 && (
-            <div className="mt-1 text-xs font-semibold text-amber-700">
-              Noch nicht vollständig: bei {row.open} Teilnehmer:innen fehlt das Abhaken.
-            </div>
-          )}
+      <CardContent className="p-0">
+        <div className="border-b px-4 py-3">
+          <div className="font-semibold">{formatWeekdayLong(date)}</div>
+          <div className="text-sm text-muted-foreground">{location}</div>
         </div>
-        <div className="flex gap-4 text-center">
-          <div>
-            <div className="text-2xl font-bold text-primary-deep">{row.children}</div>
-            <div className="text-xs text-muted-foreground">Kinder</div>
-          </div>
-          <div>
-            <div className="text-2xl font-bold text-primary-deep">{row.adults}</div>
-            <div className="text-xs text-muted-foreground">Erwachsene</div>
-          </div>
-        </div>
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="text-left text-xs text-muted-foreground">
+              <th className="px-4 py-2 font-medium">Uhrzeit</th>
+              <th className="px-4 py-2 text-right font-medium">Kinder</th>
+              <th className="px-4 py-2 text-right font-medium">Erwachsene</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={`${r.start}-${r.labels.join()}`} className="border-t">
+                <td className="px-4 py-3">
+                  <div className="font-semibold">
+                    {r.start ? `${r.start}–${r.end} Uhr` : "ohne Uhrzeit"}
+                  </div>
+                  {r.open > 0 && (
+                    <div className="text-xs font-semibold text-amber-700">
+                      noch nicht vollständig abgehakt ({r.open} offen)
+                    </div>
+                  )}
+                </td>
+                <td className="px-4 py-3 text-right text-xl font-bold text-primary-deep">
+                  {r.children}
+                </td>
+                <td className="px-4 py-3 text-right text-xl font-bold text-primary-deep">
+                  {r.adults}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </CardContent>
     </Card>
   );
