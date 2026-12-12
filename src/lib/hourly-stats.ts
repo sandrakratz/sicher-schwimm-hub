@@ -96,3 +96,29 @@ export function buildHourlyStats(slots: StatSlot[]): HourlyRow[] {
       a.location.localeCompare(b.location),
   );
 }
+
+/** Name vergleichbar machen (Groß-/Kleinschreibung und Leerzeichen egal). */
+const normName = normLocation;
+
+export type KnownPerson = { id: string; name: string; dob?: string | null };
+
+/**
+ * Ist eine Teilnehmerin des Mitgliederschwimmens zugleich Trainer:in oder Juniortrainer:in?
+ * Dann bekommt sie deren Schlüssel und zählt in der Stunde nur einmal. Vergleich über den vollen
+ * Namen; bei Juniortrainer:innen zusätzlich über das Geburtsdatum, sofern es bekannt ist.
+ */
+export function teamKeyFor(
+  name: string,
+  dob: string | null | undefined,
+  juniors: KnownPerson[],
+  trainers: KnownPerson[],
+): string | null {
+  const n = normName(name);
+  if (!n) return null;
+  const j = juniors.find(
+    (x) => normName(x.name) === n && (!dob || !x.dob || x.dob.slice(0, 10) === dob.slice(0, 10)),
+  );
+  if (j) return `j:${j.id}`;
+  const t = trainers.find((x) => normName(x.name) === n);
+  return t ? `t:${t.id}` : null;
+}

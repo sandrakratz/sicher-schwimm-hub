@@ -10,6 +10,8 @@ import {
   buildHourlyStats,
   isAdultOn,
   normLocation,
+  teamKeyFor,
+  type KnownPerson,
   type HourlyRow,
   type StatSlot,
 } from "@/lib/hourly-stats";
@@ -440,7 +442,7 @@ export const getHourlyStats = createServerFn({ method: "POST" })
         ),
         admin
           .from("junior_trainers")
-          .select("id,date_of_birth")
+          .select("id,first_name,last_name,date_of_birth")
           .then((r: any) => r.data ?? []),
       ]);
     const programIds = [...new Set(courses.map((c) => c.program_id).filter(Boolean) as string[])];
@@ -528,17 +530,32 @@ export const getHourlyStats = createServerFn({ method: "POST" })
       .neq("status", "cancelled");
     const eventIds = (events ?? []).map((e: any) => e.id as string);
     if (eventIds.length) {
-      const [{ data: reqs }, { data: team }] = await Promise.all([
+      const [{ data: reqs }, { data: team }, { data: roles }] = await Promise.all([
         admin
           .from("family_swim_requests")
-          .select("id,event_id,status,seats,attendance")
+          .select("id,event_id,status,seats,attendance,persons")
           .in("event_id", eventIds)
           .in("status", ["confirmed", "attended", "no_show"]),
         admin
           .from("team_attendance")
           .select("family_swim_event_id,junior_id,trainer_id")
           .in("family_swim_event_id", eventIds),
+        admin.from("user_roles").select("user_id").eq("role", "trainer"),
       ]);
+      // Trainer:innen und Juniortrainer:innen, die selbst mitschwimmen, zählen nur einmal
+      const trainerIds = [...new Set((roles ?? []).map((r: any) => r.user_id as string))];
+      const { data: profiles } = trainerIds.length
+        ? await admin.from("profiles").select("id,first_name,last_name").in("id", trainerIds)
+        : { data: [] };
+      const knownTrainers: KnownPerson[] = (profiles ?? []).map((p: any) => ({
+        id: p.id,
+        name: fullName(p.first_name, p.last_name),
+      }));
+      const knownJuniors: KnownPerson[] = juniors.map((j: any) => ({
+        id: j.id,
+        name: fullName(j.first_name, j.last_name),
+        dob: j.date_of_birth,
+      }));
       for (const e of events ?? []) {
         const persons: StatSlot["persons"] = [];
         let open = 0;
@@ -547,8 +564,25 @@ export const getHourlyStats = createServerFn({ method: "POST" })
             open += r.seats ?? 0;
             continue;
           }
-          for (const a of r.attendance as any[])
-            if (a.present) persons.push({ key: `f:${r.id}:${a.key}`, adult: a.role !== "child" });
+          const dobByKey = new Map<string, string | null>(
+            ((r.persons ?? []) as any[]).map((p) => [String(p.key ?? ""), p.date_of_birth ?? null]),
+          );
+          for (const a of r.attendance as any[]) {
+            if (!a.present) continue;
+            const key = teamKeyFor(
+              String(a.name ?? ""),
+              dobByKey.get(String(a.key ?? "")),
+              knownJuniors,
+              knownTrainers,
+            );
+            if (key?.startsWith("j:"))
+              persons.push({
+                key,
+                adult: isAdultOn(juniorDob.get(key.slice(2)), e.event_date, false),
+              });
+            else if (key) persons.push({ key, adult: true });
+            else persons.push({ key: `f:${r.id}:${a.key}`, adult: a.role !== "child" });
+          }
         }
         for (const t of (team ?? []).filter((x: any) => x.family_swim_event_id === e.id)) {
           if (t.trainer_id) persons.push({ key: `t:${t.trainer_id}`, adult: true });
