@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { Users } from "lucide-react";
+import { BarChart3, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -147,12 +147,20 @@ function Ich() {
         {me && <DeviceCard rows={upcoming} me={me} loading={loading} />}
       </section>
 
-      <Link
-        to="/trainer/mitglieder"
-        className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-md border border-primary px-4 text-sm font-semibold text-primary sm:w-auto"
-      >
-        <Users className="h-4 w-4" aria-hidden="true" /> Vereinsmitglieder nachschlagen
-      </Link>
+      <div className="grid gap-2 sm:flex">
+        <Link
+          to="/trainer/statistik"
+          className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-md border border-primary px-4 text-sm font-semibold text-primary sm:w-auto"
+        >
+          <BarChart3 className="h-4 w-4" aria-hidden="true" /> Statistik für die Bäder
+        </Link>
+        <Link
+          to="/trainer/mitglieder"
+          className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-md border border-primary px-4 text-sm font-semibold text-primary sm:w-auto"
+        >
+          <Users className="h-4 w-4" aria-hidden="true" /> Mitgliederliste
+        </Link>
+      </div>
     </div>
   );
 }

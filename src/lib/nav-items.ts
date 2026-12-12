@@ -99,15 +99,27 @@ export const trainerNav: AppNavItem[] = [
     allow: ["admin", "board", "trainer"],
   },
   {
-    to: "/trainer/verfuegbarkeit",
-    icon: CalendarCheck,
-    label: "Einsätze & Zeiten",
+    to: "/trainer/kurse",
+    icon: BookOpen,
+    label: "Kurse",
     allow: ["admin", "board", "trainer"],
   },
   {
-    to: "/trainer/kurse",
-    icon: BookOpen,
-    label: "Kurse & Anwesenheit",
+    to: "/trainer/abnahme",
+    icon: ClipboardCheck,
+    label: "Abnahme",
+    allow: ["admin", "board", "trainer"],
+  },
+  {
+    to: "/trainer/verfuegbarkeit",
+    icon: CalendarCheck,
+    label: "Einsätze",
+    allow: ["admin", "board", "trainer"],
+  },
+  {
+    to: "/trainer/ich",
+    icon: User,
+    label: "Ich",
     allow: ["admin", "board", "trainer"],
   },
   {
@@ -117,21 +129,9 @@ export const trainerNav: AppNavItem[] = [
     allow: ["admin", "board", "trainer"],
   },
   {
-    to: "/trainer/abnahme",
-    icon: ClipboardCheck,
-    label: "Abzeichen abnehmen",
-    allow: ["admin", "board", "trainer"],
-  },
-  {
     to: "/trainer/mitglieder",
     icon: Users,
-    label: "Vereinsmitglieder",
-    allow: ["admin", "board", "trainer"],
-  },
-  {
-    to: "/trainer/ich",
-    icon: User,
-    label: "Ich",
+    label: "Mitgliederliste",
     allow: ["admin", "board", "trainer"],
   },
 ];
