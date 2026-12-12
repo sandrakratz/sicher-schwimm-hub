@@ -45,6 +45,8 @@ export type TrainerCourse = {
   ends_on: string | null;
   /** Nur Vorstand/Verwaltung: laufender Kurs, in dem die Person nicht eingeteilt ist. */
   supporting: boolean;
+  /** Aushilfe im Nachbarkurs (heute, gleiches Bad, gleiche Zeit): nur abhaken und Hinweise sehen. */
+  limited?: boolean;
   /** ISO-Wochentage (1 = Montag … 7 = Sonntag), an denen der Kurs Termine hat. Leer = keine Termine angelegt. */
   weekdays: number[];
   participants: TrainerParticipant[];

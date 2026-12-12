@@ -115,8 +115,9 @@ export function CourseDayCard({
     const kidsBoard = (
       <>
         <p className="mb-2 text-xs text-muted-foreground">
-          Tipp: Auf den Namen tippen, um Geburtsdatum, Kontakt der Eltern, Ergebnisse und den
-          Prüfungsnachweis zu öffnen.
+          {c.limited
+            ? "Nachbarkurs im selben Bad: Du kannst die Kinder abhaken und die Hinweise sehen. Kontakte und Ergebnisse haben die Trainer:innen des Kurses."
+            : "Tipp: Auf den Namen tippen, um Geburtsdatum, Kontakt der Eltern, Ergebnisse und den Prüfungsnachweis zu öffnen."}
         </p>
         <AttendanceBoard
           courseId={c.id}
@@ -127,41 +128,45 @@ export function CourseDayCard({
               name: p.name || "—",
               no: beltNo.get(p.id) ?? null,
               hint: combineChildHint(p.notes, p.health_info),
-              paid: p.paid,
+              paid: c.limited ? null : p.paid,
             }))}
-          editableHints
+          editableHints={!c.limited}
           onHintSaved={(id, hint) => onParticipantChange(id, { notes: hint })}
-          renderDetails={(id) => {
-            const p = c.participants.find((x) => x.id === id);
-            if (!p) return null;
-            return (
-              <>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="mb-2 min-h-11"
-                  onClick={() =>
-                    setTransferPart({
-                      id: p.id,
-                      participant_name: p.name,
-                      participant_email: p.email,
-                      course_id: c.id,
-                    })
-                  }
-                >
-                  Kind umbuchen
-                </Button>
-                <ParticipantDetails
-                  p={p}
-                  editablePhone
-                  onPhoneSaved={applyPhone}
-                  editableResult
-                  onResultSaved={applyResult}
-                  onBeltSaved={applyBelt}
-                />
-              </>
-            );
-          }}
+          renderDetails={
+            c.limited
+              ? undefined
+              : (id) => {
+                  const p = c.participants.find((x) => x.id === id);
+                  if (!p) return null;
+                  return (
+                    <>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="mb-2 min-h-11"
+                        onClick={() =>
+                          setTransferPart({
+                            id: p.id,
+                            participant_name: p.name,
+                            participant_email: p.email,
+                            course_id: c.id,
+                          })
+                        }
+                      >
+                        Kind umbuchen
+                      </Button>
+                      <ParticipantDetails
+                        p={p}
+                        editablePhone
+                        onPhoneSaved={applyPhone}
+                        editableResult
+                        onResultSaved={applyResult}
+                        onBeltSaved={applyBelt}
+                      />
+                    </>
+                  );
+                }
+          }
         />
       </>
     );
@@ -183,7 +188,9 @@ export function CourseDayCard({
             </div>
             <Badge variant="secondary">{c.participants.length} Teilnehmende</Badge>
           </div>
-          {variant === "heute" ? (
+          {c.limited ? (
+            kidsBoard
+          ) : variant === "heute" ? (
             <>
               <Button
                 variant="destructive"

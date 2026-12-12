@@ -28,15 +28,25 @@ export type CourseAttendance = {
 };
 
 /** Vorstand/Admin immer; Trainer:innen nur für Kurse, in denen sie eingeteilt sind. */
-async function assertCourseAccess({ supabase, userId }: AuthCtx, courseId: string): Promise<void> {
-  if (await isStaff(supabase, userId)) return;
+/**
+ * Zugriff auf die Anwesenheit eines Kurses. Vorstand und Trainer:innen des Kurses: alle Termine.
+ * Aushilfe im Nachbarkurs (heute im selben Bad zur gleichen Zeit wie ein eigener Kurs): nur der
+ * heutige Termin, Rückgabe ist dann dessen ID.
+ */
+async function assertCourseAccess(ctx: AuthCtx, courseId: string): Promise<string | null> {
+  const { supabase, userId } = ctx;
+  if (await isStaff(supabase, userId)) return null;
   const isTrainer = (
     await supabase.rpc("is_trainer_of_course", {
       _trainer_id: userId,
       _course_id: courseId,
     })
   ).data;
-  if (!isTrainer) throw new Error("Forbidden");
+  if (isTrainer) return null;
+  const { parallelSessionsToday } = await import("@/lib/parallel-courses.server");
+  const only = (await parallelSessionsToday(ctx)).get(courseId);
+  if (!only) throw new Error("Forbidden");
+  return only;
 }
 
 export const listCourseAttendance = createServerFn({ method: "POST" })
@@ -48,7 +58,7 @@ export const listCourseAttendance = createServerFn({ method: "POST" })
     return d;
   })
   .handler(async ({ data, context }): Promise<CourseAttendance> => {
-    await assertCourseAccess(context, data.courseId);
+    const onlySession = await assertCourseAccess(context, data.courseId);
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
@@ -57,13 +67,15 @@ export const listCourseAttendance = createServerFn({ method: "POST" })
       .select("id,session_index,session_date,start_time,end_time")
       .eq("course_id", data.courseId)
       .order("session_index", { ascending: true });
-    const sessions = (sessRows || []).map((s) => ({
-      id: s.id as string,
-      session_index: s.session_index as number,
-      session_date: s.session_date as string,
-      start_time: (s.start_time ?? null) as string | null,
-      end_time: (s.end_time ?? null) as string | null,
-    }));
+    const sessions = (sessRows || [])
+      .filter((s) => !onlySession || s.id === onlySession)
+      .map((s) => ({
+        id: s.id as string,
+        session_index: s.session_index as number,
+        session_date: s.session_date as string,
+        start_time: (s.start_time ?? null) as string | null,
+        end_time: (s.end_time ?? null) as string | null,
+      }));
 
     if (sessions.length === 0) return { sessions, records: [] };
 
@@ -136,7 +148,8 @@ export const setAttendance = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!session) throw new Error("Kurstermin nicht gefunden");
 
-    await assertCourseAccess(context, session.course_id as string);
+    const onlySession = await assertCourseAccess(context, session.course_id as string);
+    if (onlySession && onlySession !== data.sessionId) throw new Error("Forbidden");
 
     const { data: part } = await supabaseAdmin
       .from("course_participants")

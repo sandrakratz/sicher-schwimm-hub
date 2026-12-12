@@ -14,6 +14,7 @@ import {
   type TrainerFamilySwimEvent,
 } from "@/lib/familienschwimmen.functions";
 import { getHourlyStats } from "@/lib/team-attendance.functions";
+import { listParallelCourses } from "@/lib/parallel-courses.functions";
 import { cn } from "@/lib/utils";
 
 const isoWeekday = (dateIso: string) =>
@@ -41,6 +42,8 @@ export function TodayCourses({ today }: { today: string }) {
   const load = useServerFn(listMyTrainerCourses);
   const loadSwim = useServerFn(listFamilySwimForTrainers);
   const [courses, setCourses] = useState<TrainerCourse[]>([]);
+  const loadParallel = useServerFn(listParallelCourses);
+  const [parallel, setParallel] = useState<TrainerCourse[]>([]);
   const [swim, setSwim] = useState<TrainerFamilySwimEvent[]>([]);
   const [picked, setPicked] = useState<string | null>(null);
 
@@ -49,15 +52,26 @@ export function TodayCourses({ today }: { today: string }) {
     load()
       .then(setCourses)
       .catch(() => setCourses([]));
+    // Nachbarkurse im selben Bad zur gleichen Zeit (nur abhaken); für den Vorstand leer.
+    loadParallel()
+      .then(setParallel)
+      .catch(() => setParallel([]));
     loadSwim()
       .then(setSwim)
       .catch(() => setSwim([]));
-  }, [load, loadSwim]);
+  }, [load, loadSwim, loadParallel]);
 
-  const todays = courses.filter((c) => runsToday(c, today));
+  const todays = [
+    ...courses.filter((c) => runsToday(c, today)),
+    ...parallel.filter((p) => !courses.some((c) => c.id === p.id)),
+  ];
   const swimToday = swim.filter((e) => e.event_date === today && e.groups.length > 0);
   const tabs = [
-    ...todays.map((c) => ({ key: c.id, label: c.name, sub: c.schedule ?? "" })),
+    ...todays.map((c) => ({
+      key: c.id,
+      label: c.name,
+      sub: c.limited ? "Nachbarkurs · nur abhaken" : (c.schedule ?? ""),
+    })),
     ...swimToday.map((e) => ({
       key: `swim:${e.id}`,
       label: "Mitgliederschwimmen",
