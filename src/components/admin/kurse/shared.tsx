@@ -180,6 +180,8 @@ export type ProgramRow = {
   is_public: boolean;
   bookable: boolean;
   waitlist_open?: boolean;
+  /** Eltern-Kind-Kurs: je anwesendem Kind zählt in der Statistik eine Begleitperson */
+  parent_in_water?: boolean;
   sort_order: number;
   course_info: string | null;
 };

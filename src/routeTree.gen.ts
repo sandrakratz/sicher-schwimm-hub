@@ -58,6 +58,7 @@ import { Route as AuthenticatedAdminEventsRouteImport } from './routes/_authenti
 import { Route as AuthenticatedAdminFamilieRouteImport } from './routes/_authenticated/admin/familie'
 import { Route as AuthenticatedAdminFamilienschwimmenRouteImport } from './routes/_authenticated/admin/familienschwimmen'
 import { Route as AuthenticatedAdminFolgekurseRouteImport } from './routes/_authenticated/admin/folgekurse'
+import { Route as AuthenticatedAdminJuniortrainerRouteImport } from './routes/_authenticated/admin/juniortrainer'
 import { Route as AuthenticatedAdminKalenderRouteImport } from './routes/_authenticated/admin/kalender'
 import { Route as AuthenticatedAdminKurseRouteImport } from './routes/_authenticated/admin/kurse'
 import { Route as AuthenticatedAdminKursplanungRouteImport } from './routes/_authenticated/admin/kursplanung'
@@ -93,6 +94,7 @@ import { Route as AuthenticatedTrainerIchRouteImport } from './routes/_authentic
 import { Route as AuthenticatedTrainerKurseRouteImport } from './routes/_authenticated/trainer/kurse'
 import { Route as AuthenticatedTrainerMitgliederRouteImport } from './routes/_authenticated/trainer/mitglieder'
 import { Route as AuthenticatedTrainerOfflineRouteImport } from './routes/_authenticated/trainer/offline'
+import { Route as AuthenticatedTrainerStatistikRouteImport } from './routes/_authenticated/trainer/statistik'
 import { Route as AuthenticatedTrainerVerfuegbarkeitRouteImport } from './routes/_authenticated/trainer/verfuegbarkeit'
 import { Route as ApiPublicAnalyticsRouteImport } from './routes/api/public/analytics'
 import { Route as ApiPublicCourseIcsRouteImport } from './routes/api/public/course-ics'
@@ -372,6 +374,12 @@ const AuthenticatedAdminFolgekurseRoute =
     path: '/folgekurse',
     getParentRoute: () => AuthenticatedAdminRouteRoute,
   } as any)
+const AuthenticatedAdminJuniortrainerRoute =
+  AuthenticatedAdminJuniortrainerRouteImport.update({
+    id: '/juniortrainer',
+    path: '/juniortrainer',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
+  } as any)
 const AuthenticatedAdminKalenderRoute =
   AuthenticatedAdminKalenderRouteImport.update({
     id: '/kalender',
@@ -577,6 +585,12 @@ const AuthenticatedTrainerOfflineRoute =
     path: '/trainer/offline',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedTrainerStatistikRoute =
+  AuthenticatedTrainerStatistikRouteImport.update({
+    id: '/trainer/statistik',
+    path: '/trainer/statistik',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedTrainerVerfuegbarkeitRoute =
   AuthenticatedTrainerVerfuegbarkeitRouteImport.update({
     id: '/trainer/verfuegbarkeit',
@@ -747,6 +761,7 @@ export interface FileRoutesByFullPath {
   '/admin/familie': typeof AuthenticatedAdminFamilieRoute
   '/admin/familienschwimmen': typeof AuthenticatedAdminFamilienschwimmenRoute
   '/admin/folgekurse': typeof AuthenticatedAdminFolgekurseRoute
+  '/admin/juniortrainer': typeof AuthenticatedAdminJuniortrainerRoute
   '/admin/kalender': typeof AuthenticatedAdminKalenderRoute
   '/admin/kurse': typeof AuthenticatedAdminKurseRoute
   '/admin/kursplanung': typeof AuthenticatedAdminKursplanungRoute
@@ -780,6 +795,7 @@ export interface FileRoutesByFullPath {
   '/trainer/kurse': typeof AuthenticatedTrainerKurseRoute
   '/trainer/mitglieder': typeof AuthenticatedTrainerMitgliederRoute
   '/trainer/offline': typeof AuthenticatedTrainerOfflineRoute
+  '/trainer/statistik': typeof AuthenticatedTrainerStatistikRoute
   '/trainer/verfuegbarkeit': typeof AuthenticatedTrainerVerfuegbarkeitRoute
   '/api/public/analytics': typeof ApiPublicAnalyticsRoute
   '/api/public/course-ics': typeof ApiPublicCourseIcsRoute
@@ -852,6 +868,7 @@ export interface FileRoutesByTo {
   '/admin/familie': typeof AuthenticatedAdminFamilieRoute
   '/admin/familienschwimmen': typeof AuthenticatedAdminFamilienschwimmenRoute
   '/admin/folgekurse': typeof AuthenticatedAdminFolgekurseRoute
+  '/admin/juniortrainer': typeof AuthenticatedAdminJuniortrainerRoute
   '/admin/kalender': typeof AuthenticatedAdminKalenderRoute
   '/admin/kurse': typeof AuthenticatedAdminKurseRoute
   '/admin/kursplanung': typeof AuthenticatedAdminKursplanungRoute
@@ -885,6 +902,7 @@ export interface FileRoutesByTo {
   '/trainer/kurse': typeof AuthenticatedTrainerKurseRoute
   '/trainer/mitglieder': typeof AuthenticatedTrainerMitgliederRoute
   '/trainer/offline': typeof AuthenticatedTrainerOfflineRoute
+  '/trainer/statistik': typeof AuthenticatedTrainerStatistikRoute
   '/trainer/verfuegbarkeit': typeof AuthenticatedTrainerVerfuegbarkeitRoute
   '/api/public/analytics': typeof ApiPublicAnalyticsRoute
   '/api/public/course-ics': typeof ApiPublicCourseIcsRoute
@@ -960,6 +978,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/familie': typeof AuthenticatedAdminFamilieRoute
   '/_authenticated/admin/familienschwimmen': typeof AuthenticatedAdminFamilienschwimmenRoute
   '/_authenticated/admin/folgekurse': typeof AuthenticatedAdminFolgekurseRoute
+  '/_authenticated/admin/juniortrainer': typeof AuthenticatedAdminJuniortrainerRoute
   '/_authenticated/admin/kalender': typeof AuthenticatedAdminKalenderRoute
   '/_authenticated/admin/kurse': typeof AuthenticatedAdminKurseRoute
   '/_authenticated/admin/kursplanung': typeof AuthenticatedAdminKursplanungRoute
@@ -993,6 +1012,7 @@ export interface FileRoutesById {
   '/_authenticated/trainer/kurse': typeof AuthenticatedTrainerKurseRoute
   '/_authenticated/trainer/mitglieder': typeof AuthenticatedTrainerMitgliederRoute
   '/_authenticated/trainer/offline': typeof AuthenticatedTrainerOfflineRoute
+  '/_authenticated/trainer/statistik': typeof AuthenticatedTrainerStatistikRoute
   '/_authenticated/trainer/verfuegbarkeit': typeof AuthenticatedTrainerVerfuegbarkeitRoute
   '/api/public/analytics': typeof ApiPublicAnalyticsRoute
   '/api/public/course-ics': typeof ApiPublicCourseIcsRoute
@@ -1068,6 +1088,7 @@ export interface FileRouteTypes {
     | '/admin/familie'
     | '/admin/familienschwimmen'
     | '/admin/folgekurse'
+    | '/admin/juniortrainer'
     | '/admin/kalender'
     | '/admin/kurse'
     | '/admin/kursplanung'
@@ -1101,6 +1122,7 @@ export interface FileRouteTypes {
     | '/trainer/kurse'
     | '/trainer/mitglieder'
     | '/trainer/offline'
+    | '/trainer/statistik'
     | '/trainer/verfuegbarkeit'
     | '/api/public/analytics'
     | '/api/public/course-ics'
@@ -1173,6 +1195,7 @@ export interface FileRouteTypes {
     | '/admin/familie'
     | '/admin/familienschwimmen'
     | '/admin/folgekurse'
+    | '/admin/juniortrainer'
     | '/admin/kalender'
     | '/admin/kurse'
     | '/admin/kursplanung'
@@ -1206,6 +1229,7 @@ export interface FileRouteTypes {
     | '/trainer/kurse'
     | '/trainer/mitglieder'
     | '/trainer/offline'
+    | '/trainer/statistik'
     | '/trainer/verfuegbarkeit'
     | '/api/public/analytics'
     | '/api/public/course-ics'
@@ -1280,6 +1304,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/familie'
     | '/_authenticated/admin/familienschwimmen'
     | '/_authenticated/admin/folgekurse'
+    | '/_authenticated/admin/juniortrainer'
     | '/_authenticated/admin/kalender'
     | '/_authenticated/admin/kurse'
     | '/_authenticated/admin/kursplanung'
@@ -1313,6 +1338,7 @@ export interface FileRouteTypes {
     | '/_authenticated/trainer/kurse'
     | '/_authenticated/trainer/mitglieder'
     | '/_authenticated/trainer/offline'
+    | '/_authenticated/trainer/statistik'
     | '/_authenticated/trainer/verfuegbarkeit'
     | '/api/public/analytics'
     | '/api/public/course-ics'
@@ -1738,6 +1764,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminFolgekurseRouteImport
       parentRoute: typeof AuthenticatedAdminRouteRoute
     }
+    '/_authenticated/admin/juniortrainer': {
+      id: '/_authenticated/admin/juniortrainer'
+      path: '/juniortrainer'
+      fullPath: '/admin/juniortrainer'
+      preLoaderRoute: typeof AuthenticatedAdminJuniortrainerRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
+    }
     '/_authenticated/admin/kalender': {
       id: '/_authenticated/admin/kalender'
       path: '/kalender'
@@ -1983,6 +2016,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTrainerOfflineRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/trainer/statistik': {
+      id: '/_authenticated/trainer/statistik'
+      path: '/trainer/statistik'
+      fullPath: '/trainer/statistik'
+      preLoaderRoute: typeof AuthenticatedTrainerStatistikRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/trainer/verfuegbarkeit': {
       id: '/_authenticated/trainer/verfuegbarkeit'
       path: '/trainer/verfuegbarkeit'
@@ -2147,6 +2187,7 @@ interface AuthenticatedAdminRouteRouteChildren {
   AuthenticatedAdminFamilieRoute: typeof AuthenticatedAdminFamilieRoute
   AuthenticatedAdminFamilienschwimmenRoute: typeof AuthenticatedAdminFamilienschwimmenRoute
   AuthenticatedAdminFolgekurseRoute: typeof AuthenticatedAdminFolgekurseRoute
+  AuthenticatedAdminJuniortrainerRoute: typeof AuthenticatedAdminJuniortrainerRoute
   AuthenticatedAdminKalenderRoute: typeof AuthenticatedAdminKalenderRoute
   AuthenticatedAdminKurseRoute: typeof AuthenticatedAdminKurseRoute
   AuthenticatedAdminKursplanungRoute: typeof AuthenticatedAdminKursplanungRoute
@@ -2189,6 +2230,7 @@ const AuthenticatedAdminRouteRouteChildren: AuthenticatedAdminRouteRouteChildren
     AuthenticatedAdminFamilienschwimmenRoute:
       AuthenticatedAdminFamilienschwimmenRoute,
     AuthenticatedAdminFolgekurseRoute: AuthenticatedAdminFolgekurseRoute,
+    AuthenticatedAdminJuniortrainerRoute: AuthenticatedAdminJuniortrainerRoute,
     AuthenticatedAdminKalenderRoute: AuthenticatedAdminKalenderRoute,
     AuthenticatedAdminKurseRoute: AuthenticatedAdminKurseRoute,
     AuthenticatedAdminKursplanungRoute: AuthenticatedAdminKursplanungRoute,
@@ -2241,6 +2283,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedTrainerKurseRoute: typeof AuthenticatedTrainerKurseRoute
   AuthenticatedTrainerMitgliederRoute: typeof AuthenticatedTrainerMitgliederRoute
   AuthenticatedTrainerOfflineRoute: typeof AuthenticatedTrainerOfflineRoute
+  AuthenticatedTrainerStatistikRoute: typeof AuthenticatedTrainerStatistikRoute
   AuthenticatedTrainerVerfuegbarkeitRoute: typeof AuthenticatedTrainerVerfuegbarkeitRoute
   AuthenticatedPortalIndexRoute: typeof AuthenticatedPortalIndexRoute
   AuthenticatedTrainerIndexRoute: typeof AuthenticatedTrainerIndexRoute
@@ -2263,6 +2306,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedTrainerKurseRoute: AuthenticatedTrainerKurseRoute,
   AuthenticatedTrainerMitgliederRoute: AuthenticatedTrainerMitgliederRoute,
   AuthenticatedTrainerOfflineRoute: AuthenticatedTrainerOfflineRoute,
+  AuthenticatedTrainerStatistikRoute: AuthenticatedTrainerStatistikRoute,
   AuthenticatedTrainerVerfuegbarkeitRoute:
     AuthenticatedTrainerVerfuegbarkeitRoute,
   AuthenticatedPortalIndexRoute: AuthenticatedPortalIndexRoute,

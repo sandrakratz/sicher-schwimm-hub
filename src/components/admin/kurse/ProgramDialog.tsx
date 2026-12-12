@@ -71,6 +71,11 @@ export function ProgramDialog({
               "(aus: keine neuen Wartelisten-Einträge)",
             )}
             {f.check("bookable", "Online buchbar", '(aus: „Geplant – noch nicht buchbar")')}
+            {f.check(
+              "parent_in_water",
+              "Eltern-Kind-Kurs",
+              "(Eltern im Wasser: zählen in der Statistik mit)",
+            )}
           </div>
         </div>
         <DialogFooter>

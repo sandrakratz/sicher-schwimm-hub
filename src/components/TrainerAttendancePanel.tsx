@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/select";
 import { formatDateBerlin, formatDateTimeBerlin, todayBerlinIso } from "@/lib/format";
 import { toast } from "sonner";
+import { SessionJuniors } from "@/components/trainer/TeamPresence";
 
 function sessionLabel(s: TrainerSessionRow): string {
   const time = s.start_time ? ` · ${s.start_time.slice(0, 5)} Uhr` : "";
@@ -184,6 +185,7 @@ export function TrainerAttendancePanel({ courseId }: { courseId: string }) {
             Vom Vorstand bestätigt – Änderung nicht mehr möglich.
           </p>
         )}
+        <SessionJuniors sessionId={s.id} date={s.session_date} />
 
         <div className="mt-2 space-y-1">
           {entries.length === 0 && (

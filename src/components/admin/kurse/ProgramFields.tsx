@@ -24,7 +24,7 @@ type NumKey =
   | "price_non_member"
   | "payment_due_days"
   | "sort_order";
-type CheckKey = "is_public" | "bookable" | "waitlist_open";
+type CheckKey = "is_public" | "bookable" | "waitlist_open" | "parent_in_water";
 
 /** Beschriftung und Standard-Hinweis je Feld (Dialog und Reiter „Kursangaben“ gleich). */
 const FIELDS: Record<TextKey | NumKey, { label: string; hint?: string }> = {
@@ -150,7 +150,7 @@ export function programFields(editing: Editing, setEditing: Dispatch<SetStateAct
     check: (key: CheckKey, label: string, note: string) => (
       <label className="flex items-center gap-2 text-sm">
         <Checkbox
-          checked={editing[key] ?? true}
+          checked={editing[key] ?? key !== "parent_in_water"}
           onCheckedChange={(v) => set({ [key]: Boolean(v) })}
         />
         {label}
