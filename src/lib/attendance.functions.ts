@@ -113,6 +113,8 @@ export const setAttendance = createServerFn({ method: "POST" })
       participantId: string;
       status: AttendanceStatus | null;
       note?: string | null;
+      /** Zeitpunkt der Eingabe (offline erfasst, später übertragen). */
+      markedAt?: string | null;
     }) => {
       if (!d || typeof d.sessionId !== "string" || typeof d.participantId !== "string") {
         throw new Error("sessionId und participantId erforderlich");
@@ -145,6 +147,21 @@ export const setAttendance = createServerFn({ method: "POST" })
       throw new Error("Teilnehmer gehört nicht zu diesem Kurs");
     }
 
+    // Offline erfasst und später übertragen: eine inzwischen neuere Eingabe bleibt stehen.
+    const { entryTime, isOlderThanStored } = await import("@/lib/attendance-merge");
+    const entry = entryTime(data.markedAt, new Date());
+    if (data.markedAt) {
+      const { data: stored } = await supabaseAdmin
+        .from("course_attendance")
+        .select("updated_at")
+        .eq("session_id", data.sessionId)
+        .eq("participant_id", data.participantId)
+        .maybeSingle();
+      if (isOlderThanStored(entry, stored?.updated_at as string | null | undefined)) {
+        return { ok: true, skipped: true };
+      }
+    }
+
     if (data.status === null) {
       const { error } = await supabaseAdmin
         .from("course_attendance")
@@ -160,7 +177,7 @@ export const setAttendance = createServerFn({ method: "POST" })
           status: data.status,
           note: data.note?.trim() ? data.note.trim() : null,
           recorded_by: userId,
-          updated_at: new Date().toISOString(),
+          updated_at: entry.toISOString(),
         },
         { onConflict: "session_id,participant_id" },
       );
@@ -179,5 +196,5 @@ export const setAttendance = createServerFn({ method: "POST" })
       console.warn("[attendance] Nicht-kritischer Fehler:", err);
     }
 
-    return { ok: true };
+    return { ok: true, skipped: false };
   });

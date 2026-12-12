@@ -65,7 +65,12 @@ export async function syncQueue(): Promise<{ sent: number; left: number }> {
   for (const m of queue) {
     try {
       await setAttendance({
-        data: { sessionId: m.sessionId, participantId: m.participantId, status: m.status },
+        data: {
+          sessionId: m.sessionId,
+          participantId: m.participantId,
+          status: m.status,
+          markedAt: new Date(m.at).toISOString(),
+        },
       });
       await removeFromQueue(m.key);
       sent++;
