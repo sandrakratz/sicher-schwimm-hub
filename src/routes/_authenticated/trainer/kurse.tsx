@@ -18,7 +18,6 @@ import { ParticipantCard, ParticipantDetails } from "@/components/trainer/Partic
 import { buildBeltNumbers } from "@/lib/trainer-belt-no";
 import { combineChildHint } from "@/lib/child-hint";
 import { type ParticipantResult } from "@/components/trainer/ParticipantResultEditor";
-import { MultiWatch } from "@/components/trainer/MultiWatch";
 import { CourseBroadcastDialog } from "@/components/admin/CourseBroadcastDialog";
 import { TransferParticipantDialog } from "@/components/admin/TransferParticipantDialog";
 import { listTransferTargets } from "@/lib/participant-transfer.functions";
@@ -459,30 +458,16 @@ function Page() {
                 }}
               />
             </TabsContent>
-            <TabsContent value="zeitnahme" className="mt-3">
-              <p className="mb-2 text-xs text-muted-foreground">
-                Bis zu 4 Kinder gleichzeitig stoppen und die Bahnen je Lage zählen.
+            <TabsContent value="zeitnahme" className="mt-3 space-y-2">
+              <p className="text-sm text-muted-foreground">
+                Die Zeitnahme ist jetzt unter „Abnahme“, zusammen mit den Prüfungsteilen. Die Kinder
+                dieses Kurses sind dort schon eingetragen.
               </p>
-              <MultiWatch
-                location={c.location}
-                participants={c.participants
-                  .filter((p) => p.status !== "cancelled")
-                  .map((p) => ({
-                    id: p.id,
-                    name: p.name || "—",
-                    no: beltNo.get(p.id) ?? null,
-                    result: {
-                      goal_reached: p.goal_reached,
-                      badge: p.badge,
-                      achievement: p.achievement,
-                      exam_level: p.exam_level,
-                      exam_criteria: p.exam_criteria,
-                      exam_date: p.exam_date,
-                      exam_pass_no: p.exam_pass_no,
-                    },
-                  }))}
-                onSaved={applyResult}
-              />
+              <Button asChild className="min-h-11">
+                <Link to="/trainer/abnahme" search={{ kurs: c.id }}>
+                  Zur Abnahme mit Zeitnahme
+                </Link>
+              </Button>
             </TabsContent>
             <TabsContent value="trainer" className="mt-3">
               <p className="mb-2 text-xs text-muted-foreground">

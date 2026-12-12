@@ -13,7 +13,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { ResultForm } from "@/components/trainer/ParticipantResultEditor";
+import { ResultForm, type ParticipantResult } from "@/components/trainer/ParticipantResultEditor";
+import { CourseExamBoard } from "@/components/trainer/CourseExamBoard";
 import {
   deleteExternalExam,
   exportExternalExamProtocol,
@@ -22,7 +23,11 @@ import {
   type ExternalExam,
   type ExternalExamDay,
 } from "@/lib/external-exams.functions";
-import { exportExamProtocol } from "@/lib/trainer-courses.functions";
+import {
+  exportExamProtocol,
+  listMyTrainerCourses,
+  type TrainerCourse,
+} from "@/lib/trainer-courses.functions";
 import { examLevelLabel, type ExamCriteriaState } from "@/lib/swim-exams";
 import { formatDateBerlin, todayBerlinIso } from "@/lib/format";
 
@@ -36,6 +41,8 @@ export const Route = createFileRoute("/_authenticated/trainer/abnahme")({
       throw redirect({ to: "/portal" });
     }
   },
+  validateSearch: (s: Record<string, unknown>): { kurs?: string } =>
+    typeof s.kurs === "string" ? { kurs: s.kurs } : {},
   component: Page,
   head: () => ({
     meta: [
@@ -46,6 +53,89 @@ export const Route = createFileRoute("/_authenticated/trainer/abnahme")({
 });
 
 const NO_COURSE = "none";
+const EXTERN = "ohne-kurs";
+
+/**
+ * Abnahme: Kinder aus einem eigenen Kurs (Liste übernommen, mit Zeitnahme) oder Kinder ohne Kurs
+ * (einmal eintippen).
+ */
+function Page() {
+  const search = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const load = useServerFn(listMyTrainerCourses);
+  const [courses, setCourses] = useState<TrainerCourse[] | null>(null);
+  useEffect(() => {
+    load()
+      .then(setCourses)
+      .catch((e: unknown) => {
+        toast.error((e as Error)?.message || "Kurse konnten nicht geladen werden");
+        setCourses([]);
+      });
+  }, [load]);
+
+  const today = todayBerlinIso();
+  // Eigene Kurse, die laufen oder höchstens 30 Tage vorbei sind (Nachträge nach der letzten Stunde)
+  const recent = new Date(`${today}T12:00:00Z`);
+  recent.setUTCDate(recent.getUTCDate() - 30);
+  const recentIso = recent.toISOString().slice(0, 10);
+  const choices = (courses ?? []).filter(
+    (c) =>
+      !c.supporting &&
+      c.participants.some((p) => p.status !== "cancelled") &&
+      (c.ends_on == null || c.ends_on.slice(0, 10) >= recentIso) &&
+      (c.starts_on == null || c.starts_on.slice(0, 10) <= today),
+  );
+  const fallback =
+    choices.find((c) =>
+      c.weekdays.includes(((new Date(`${today}T12:00:00Z`).getUTCDay() + 6) % 7) + 1),
+    ) ?? choices[0];
+  const source =
+    search.kurs && (search.kurs === EXTERN || choices.some((c) => c.id === search.kurs))
+      ? search.kurs
+      : (fallback?.id ?? EXTERN);
+  const course = choices.find((c) => c.id === source) ?? null;
+
+  const applyResult = (participantId: string, result: ParticipantResult) =>
+    setCourses((prev) =>
+      (prev ?? []).map((c) => ({
+        ...c,
+        participants: c.participants.map((p) => (p.id === participantId ? { ...p, ...result } : p)),
+      })),
+    );
+
+  return (
+    <div className="max-w-3xl space-y-4">
+      <h1 className="font-display text-2xl font-bold text-primary-deep sm:text-3xl">Abnahme</h1>
+      <div className="max-w-md">
+        <Label className="text-xs">Kinder kommen aus</Label>
+        <Select
+          value={courses ? source : undefined}
+          onValueChange={(v) => navigate({ search: { kurs: v }, replace: true })}
+        >
+          <SelectTrigger className="h-11">
+            <SelectValue placeholder="Lädt…" />
+          </SelectTrigger>
+          <SelectContent>
+            {choices.map((c) => (
+              <SelectItem key={c.id} value={c.id}>
+                Kurs: {c.name}
+                {c.schedule ? ` (${c.schedule})` : ""}
+              </SelectItem>
+            ))}
+            <SelectItem value={EXTERN}>Ohne Kurs (z. B. andere Schwimmschule)</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+      {courses === null ? (
+        <p className="text-sm text-muted-foreground">Lädt…</p>
+      ) : course ? (
+        <CourseExamBoard key={course.id} course={course} onSaved={applyResult} />
+      ) : (
+        <ExternalExams />
+      )}
+    </div>
+  );
+}
 
 function resultText(e: ExternalExam): string {
   const level = e.exam_level ? examLevelLabel(e.exam_level) : e.badge || "Keine Stufe";
@@ -54,7 +144,7 @@ function resultText(e: ExternalExam): string {
   return `${level} · ${result}`;
 }
 
-function Page() {
+function ExternalExams() {
   const loadDay = useServerFn(listExternalExamDay);
   const saveFn = useServerFn(saveExternalExam);
   const deleteFn = useServerFn(deleteExternalExam);
@@ -164,15 +254,12 @@ function Page() {
     id ? (day?.courses.find((c) => c.id === id)?.name ?? "Kurs") : null;
 
   return (
-    <div className="max-w-3xl space-y-4">
-      <div>
-        <h1 className="font-display text-2xl font-bold text-primary-deep sm:text-3xl">Abnahme</h1>
-        <p className="text-sm text-muted-foreground">
-          Für Kinder ohne Kursbuchung, z. B. aus anderen Schwimmschulen. Die Abnahme erscheint im
-          Prüfungsprotokoll des Kurses dieses Tages oder in einem eigenen Protokoll für den
-          Abnahmetermin.
-        </p>
-      </div>
+    <div className="space-y-4">
+      <p className="text-sm text-muted-foreground">
+        Für Kinder ohne Kursbuchung, z. B. aus anderen Schwimmschulen: einmal Name und Geburtsdatum
+        eintippen. Die Abnahme erscheint im Prüfungsprotokoll des Kurses dieses Tages oder in einem
+        eigenen Protokoll für den Abnahmetermin.
+      </p>
 
       <Card>
         <CardHeader>

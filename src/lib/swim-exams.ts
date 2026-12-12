@@ -249,3 +249,30 @@ export function mergeCriteria(opts: {
   }
   return criteria;
 }
+
+/**
+ * Welches Abzeichen wird in diesem Kurs abgenommen? Zuerst die Stufe, die bei den Kindern schon am
+ * häufigsten eingetragen ist, sonst aus dem Kursnamen, sonst Seepferdchen.
+ */
+export function guessExamLevel(
+  courseName: string,
+  levels: Array<string | null | undefined>,
+): string {
+  const count = new Map<string, number>();
+  for (const l of levels) if (findExamLevel(l)) count.set(l!, (count.get(l!) ?? 0) + 1);
+  const best = [...count.entries()].sort((a, b) => b[1] - a[1])[0];
+  if (best) return best[0];
+  const name = courseName.toLowerCase();
+  if (/seeräuber|seeraeuber|pirat/.test(name)) return "seeraeuber";
+  for (const key of ["bronze", "silber", "gold"]) if (name.includes(key)) return key;
+  return "seepferdchen";
+}
+
+/** Einen Prüfungsteil als geschafft / nicht geschafft setzen; Zeit und Strecke bleiben erhalten. */
+export function withCriterion(
+  state: ExamCriteriaState | null | undefined,
+  key: string,
+  done: boolean,
+): ExamCriteriaState {
+  return { ...(state ?? {}), [key]: { ...(state?.[key] ?? {}), done } };
+}
