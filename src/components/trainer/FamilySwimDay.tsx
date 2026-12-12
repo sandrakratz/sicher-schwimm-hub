@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { CollapsibleCard } from "@/components/ui/collapsible-card";
 import { todayBerlinIso } from "@/lib/format";
 import { weekdayDate } from "@/lib/familienschwimmen";
+import { EventTeamPresence } from "@/components/trainer/TeamPresence";
 import {
   setFamilySwimAttendance,
   type TrainerFamilySwimEvent,
@@ -143,8 +144,9 @@ export function FamilySwimDay({
       subtitle={slotText(event)}
       meta={<Badge variant="secondary">{peopleCount(event)} Personen</Badge>}
     >
-      <div className="px-4 pb-4 sm:px-6">
+      <div className="space-y-3 px-4 pb-4 sm:px-6">
         <Groups event={event} onSaved={onSaved} />
+        <EventTeamPresence eventId={event.id} date={event.event_date} />
       </div>
     </CollapsibleCard>
   );

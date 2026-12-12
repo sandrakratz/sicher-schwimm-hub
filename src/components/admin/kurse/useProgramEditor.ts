@@ -58,7 +58,10 @@ export function useProgramEditor(programs: ProgramRow[], onSaved: () => Promise<
       is_public: editing.is_public ?? true,
       bookable: editing.bookable ?? true,
       waitlist_open: editing.waitlist_open ?? true,
+
       sort_order: editing.sort_order ?? 0,
+      // neue Spalte, fehlt noch in den generierten Typen
+      ...({ parent_in_water: editing.parent_in_water ?? false } as object),
     };
     const res = editing.id
       ? await supabase.from("course_programs").update(payload).eq("id", editing.id)

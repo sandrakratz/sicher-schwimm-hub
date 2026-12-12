@@ -28,6 +28,8 @@ Im Verwaltungsbereich startet der Eingang ab 10.02.2027 den Probelauf per Knopf 
 |---|---|---|
 | Anwesenheit der Kinder (`course_attendance`) | 2 Jahre nach dem Termin | löschen |
 | Trainer: Anwesenheit, Einteilung, Verfügbarkeit, Dienstplan-Protokoll | 2 Jahre nach dem Termin | löschen |
+| Team-Anwesenheit (Juniortrainer:innen, Aufsicht Mitgliederschwimmen) | 2 Jahre nach dem Termin | löschen |
+| Juniortrainer:innen (Name, Geburtsdatum) | 2 Jahre nach Ende der Mithilfe | löschen |
 | Prüfungsangaben in Buchungen (`exam_*`, Abzeichen, Ergebnis) | 5 Jahre nach Prüfungsjahr | Felder leeren |
 | Externe Abzeichenprüfungen (`external_badge_exams`) | 5 Jahre nach Prüfungsjahr | löschen |
 | Buchung abgesagt, nie bezahlt, ohne Anwesenheit und Prüfung | 6 Monate nach Absage/Herausnahme | löschen |

@@ -13,6 +13,7 @@ import {
   Euro,
   Waves,
   Inbox,
+  BarChart3,
 } from "lucide-react";
 
 export type Role = "admin" | "board" | "trainer" | "member" | "parent";
@@ -31,6 +32,7 @@ export type AppNavItem = {
     | "/trainer"
     | "/trainer/verfuegbarkeit"
     | "/trainer/kurse"
+    | "/trainer/statistik"
     | "/trainer/abnahme"
     | "/trainer/mitglieder"
     | "/trainer/ich"
@@ -65,6 +67,7 @@ export type AppNavItem = {
     | "/admin/versandstatus"
     | "/admin/widerrufe"
     | "/admin/statistik"
+    | "/admin/juniortrainer"
     | "/admin/downloads"
     | "/admin/audit";
   icon: typeof Shield;
@@ -105,6 +108,12 @@ export const trainerNav: AppNavItem[] = [
     to: "/trainer/kurse",
     icon: BookOpen,
     label: "Kurse & Anwesenheit",
+    allow: ["admin", "board", "trainer"],
+  },
+  {
+    to: "/trainer/statistik",
+    icon: BarChart3,
+    label: "Statistik",
     allow: ["admin", "board", "trainer"],
   },
   {
@@ -170,6 +179,7 @@ export const adminSections: {
     tabs: [
       { to: "/admin/dienstplan", label: "Dienstplan" },
       { to: "/admin/qualifikationen", label: "Qualifikationen" },
+      { to: "/admin/juniortrainer", label: "Juniortrainer" },
     ],
   },
   {

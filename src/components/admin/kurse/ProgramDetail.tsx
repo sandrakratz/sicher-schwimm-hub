@@ -63,6 +63,11 @@ function ProgramDetailsForm({
           "Online buchbar",
           '(aus: Status „Geplant – noch nicht buchbar", keine Buchung)',
         )}
+        {f.check(
+          "parent_in_water",
+          "Eltern-Kind-Kurs",
+          "(Eltern im Wasser: zählen in der Statistik mit)",
+        )}
         <Button onClick={editor.save}>Kursangaben speichern</Button>
       </div>
       {/* Endgültiges abgesetzt vom Speichern (Bedienregel 3) */}
