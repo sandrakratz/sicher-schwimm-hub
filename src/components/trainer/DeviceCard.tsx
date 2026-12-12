@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { CloudOff, RefreshCw, Smartphone } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -102,10 +101,10 @@ export function DeviceCard({
               <span className="font-medium">Offline-Modus für das Schwimmbad</span>
               <span className="block text-xs text-muted-foreground">
                 Speichert deine Einsätze der nächsten {OFFLINE_DAYS} Tage mit Namen und Hinweisen
-                der Teilnehmenden auf diesem Gerät, damit sie auch ohne Netz bereitstehen.
-                Anwesenheit trägst du offline ein, sie wird später automatisch übertragen. Die Daten
-                werden nach 48 Stunden und beim Abmelden gelöscht. Bitte nur auf Geräten aktivieren,
-                die mit Sperrcode geschützt sind.
+                der Teilnehmenden auf diesem Gerät, damit sie auch ohne Netz bereitstehen. Ohne Netz
+                zeigt „Heute“ diese Einsätze zum Abhaken; die Anwesenheit wird später automatisch
+                übertragen. Die Daten werden nach 48 Stunden und beim Abmelden gelöscht. Bitte nur
+                auf Geräten aktivieren, die mit Sperrcode geschützt sind.
               </span>
             </span>
           </label>
@@ -126,9 +125,6 @@ export function DeviceCard({
                 onClick={() => void refresh(false)}
               >
                 <RefreshCw className="h-3.5 w-3.5" /> Jetzt aktualisieren
-              </Button>
-              <Button asChild size="sm" variant="outline" className="min-h-9">
-                <Link to="/trainer/offline">Offline-Ansicht öffnen</Link>
               </Button>
             </div>
           )}

@@ -88,7 +88,6 @@ self.addEventListener('fetch', (event) => {
           const cache = await caches.open(SHELL)
           return (
             (await cache.match(req)) ||
-            (await cache.match('/trainer/offline')) ||
             (await cache.match('/trainer')) ||
             Response.error()
           )
