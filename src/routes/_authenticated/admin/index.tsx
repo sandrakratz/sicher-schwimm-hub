@@ -391,11 +391,11 @@ function useInbox() {
               group: "info",
               label: "Geburtstage",
               count: bd.length,
-              hint: toGreet > 0 ? `${toGreet} jetzt gratulieren` : "in den nächsten 30 Tagen",
+              hint: toGreet > 0 ? `${toGreet} Glückwunsch offen` : "in den nächsten 30 Tagen",
               to: "",
               tone: toGreet > 0 ? "attention" : "info",
               icon: Cake,
-              todo: "Mitglieder einschließlich Partner:in und Kinder mit Geburtstag in den nächsten 30 Tagen. Ab dem Geburtstag (bis 3 Tage danach) kann per Knopf gratuliert werden; bei Kindern geht die Mail an die Eltern. Es wird nichts automatisch versendet.",
+              todo: "Mitglieder einschließlich Partner:in und Kinder mit Geburtstag in den nächsten 30 Tagen. Am Geburtstag geht morgens automatisch eine Glückwunsch-Mail raus, bei Kindern an die Eltern. Ist sie nicht angekommen (z. B. Versandfehler), kannst du sie bis 3 Tage danach per Knopf nachholen.",
               action: "",
             },
           ]

@@ -23,7 +23,8 @@ function when(inTagen: number) {
   return `in ${inTagen} Tagen`;
 }
 
-/** Geburtstage der Mitglieder (inkl. Kinder) mit Knopf „Glückwunsch senden“ – nichts geht automatisch raus. */
+/** Geburtstage der Mitglieder (inkl. Kinder). Glückwünsche gehen am Geburtstag automatisch raus
+ *  (Cron birthday-greeting); fehlt einer, lässt er sich hier bis 3 Tage danach nachholen. */
 export function BirthdaysPanel({ onChanged }: { onChanged: () => void }) {
   const { data, isLoading, error } = useBirthdays();
   const qc = useQueryClient();
@@ -41,11 +42,11 @@ export function BirthdaysPanel({ onChanged }: { onChanged: () => void }) {
       <p className="text-sm text-muted-foreground">Keine Geburtstage in den nächsten 30 Tagen.</p>
     );
 
-  async function greet(key: string) {
+  async function greet(key: string, name: string) {
     setBusy(key);
     try {
       await sendBirthdayGreeting({ data: { key } });
-      toast.success("Glückwunsch gesendet");
+      toast.success(`Glückwunsch an ${name} gesendet`);
       await qc.invalidateQueries({ queryKey: BIRTHDAYS_QUERY_KEY });
       onChanged();
     } catch (e) {
@@ -78,15 +79,17 @@ export function BirthdaysPanel({ onChanged }: { onChanged: () => void }) {
           ) : !b.hasEmail ? (
             <span className="text-sm text-muted-foreground">keine E-Mail hinterlegt</span>
           ) : b.inTagen > 0 ? (
-            <span className="text-sm text-muted-foreground">ab dem Geburtstag</span>
+            <span className="text-sm text-muted-foreground">
+              Mail geht am Geburtstag automatisch raus
+            </span>
           ) : (
-            <Button size="sm" disabled={busy === b.key} onClick={() => void greet(b.key)}>
+            <Button size="sm" disabled={busy === b.key} onClick={() => void greet(b.key, b.name)}>
               {busy === b.key ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
                 <Gift className="h-4 w-4" />
               )}
-              Glückwunsch senden
+              Glückwunsch nachholen
             </Button>
           )}
         </li>

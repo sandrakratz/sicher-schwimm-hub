@@ -15,7 +15,6 @@ import {
   DEFAULT_AGE_BOUNDS,
   demandStats,
   personsOf,
-  upcomingBirthdays,
   type MembershipRow,
 } from "@/lib/reports";
 
@@ -52,17 +51,8 @@ async function audit(userId: string, action: string, metadata: Record<string, un
 }
 
 async function loadMemberships(): Promise<MembershipRow[]> {
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { fetchAll } = await import("@/lib/fetch-all");
-  return fetchAll<MembershipRow>((f, t) =>
-    (supabaseAdmin as any)
-      .from("memberships")
-      .select(
-        "id,first_name,last_name,date_of_birth,gender,email,member_email,guardian_email,membership_type,status,start_date,valid_until,approved_at,created_at,family_members",
-      )
-      .order("id")
-      .range(f, t),
-  );
+  const { loadMemberships: load } = await import("@/lib/reports.server");
+  return load();
 }
 
 /** Abzeichen-Statistik eines Jahres: nur Zahlen je Abzeichen (Kurs/extern). */
@@ -548,44 +538,21 @@ export type BirthdayItem = {
   sentAt: string | null;
 };
 
-/** Geburtstage von 3 Tagen zurück (nachträglich gratulieren) bis 30 Tage voraus; inTagen < 0 = vorbei. */
-async function birthdayWindow(persons: ReturnType<typeof personsOf>) {
-  const { todayBerlinIso, addDaysIso } = await import("@/lib/format");
-  const today = todayBerlinIso();
-  return upcomingBirthdays(persons, addDaysIso(today, -BACK), 30 + BACK).map((b) => ({
-    ...b,
-    inTagen: b.inTagen - BACK,
-  }));
-}
-const BACK = 3;
-
-const keyOf = (membershipId: string, rolle: string, vorname: string) =>
-  `${membershipId}|${rolle}|${vorname.toLowerCase()}`;
-
 /** Mitglieder (inkl. Familienmitglieder) mit Geburtstag in den nächsten 30 (und letzten 3) Tagen. */
 export const listUpcomingBirthdays = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<BirthdayItem[]> => {
     await assertStaff(context);
+    const { birthdayWindow, birthdayGreetingsSent, birthdayKeyOf } =
+      await import("@/lib/reports.server");
     const { todayBerlinIso } = await import("@/lib/format");
     const today = todayBerlinIso();
     const persons = (await loadMemberships()).filter((m) => activeOn(m, today)).flatMap(personsOf);
-    const list = await birthdayWindow(persons);
+    const list = birthdayWindow(persons, today);
     if (list.length === 0) return [];
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: sent } = await (supabaseAdmin as any)
-      .from("email_send_log")
-      .select("created_at,metadata")
-      .eq("template_name", "birthday-greeting")
-      .gte("created_at", `${today.slice(0, 4)}-01-01`)
-      .limit(2000);
-    const sentAt = new Map<string, string>();
-    for (const s of sent ?? []) {
-      const k = (s.metadata as any)?.birthday_key as string | undefined;
-      if (k && !sentAt.has(k)) sentAt.set(k, s.created_at as string);
-    }
+    const sentAt = await birthdayGreetingsSent(today);
     return list.map((b) => {
-      const key = keyOf(b.membershipId, b.rolle, b.vorname);
+      const key = birthdayKeyOf(b.membershipId, b.rolle, b.vorname);
       return {
         key,
         membershipId: b.membershipId,
@@ -600,7 +567,8 @@ export const listUpcomingBirthdays = createServerFn({ method: "POST" })
     });
   });
 
-/** Glückwunsch per Mail – Empfänger wird serverseitig aus der Mitgliedschaft bestimmt. */
+/** Glückwunsch von Hand nachholen (der tägliche Versand gratuliert automatisch am Geburtstag).
+ *  Empfänger wird serverseitig aus der Mitgliedschaft bestimmt. */
 export const sendBirthdayGreeting = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({ key: z.string().min(10).max(300) }).parse(i))
@@ -608,34 +576,23 @@ export const sendBirthdayGreeting = createServerFn({ method: "POST" })
     await assertStaff(context);
     const membershipId = data.key.split("|")[0] ?? "";
     if (!/^[0-9a-f-]{36}$/i.test(membershipId)) throw new Error("Ungültige Auswahl.");
+    const { birthdayWindow, birthdayGreetingsSent, birthdayKeyOf, sendBirthdayGreetingTo } =
+      await import("@/lib/reports.server");
     const { todayBerlinIso } = await import("@/lib/format");
     const today = todayBerlinIso();
     const m = (await loadMemberships()).find((x) => x.id === membershipId);
     if (!m || !activeOn(m, today))
       throw new Error("Mitgliedschaft nicht gefunden oder nicht aktiv.");
-    const p = (await birthdayWindow(personsOf(m))).find(
-      (b) => keyOf(b.membershipId, b.rolle, b.vorname) === data.key,
+    const p = birthdayWindow(personsOf(m), today).find(
+      (b) => birthdayKeyOf(b.membershipId, b.rolle, b.vorname) === data.key,
     );
     if (!p) throw new Error("Kein Geburtstag in diesem Zeitraum gefunden.");
     if (p.inTagen > 0) throw new Error("Gratulieren geht ab dem Geburtstag.");
     if (!p.email) throw new Error("Für dieses Mitglied ist keine E-Mail-Adresse hinterlegt.");
-    const child = p.rolle === "Kind" || (ageOn(p.geburtsdatum, p.tag) ?? 99) < 16;
-    const { queueTemplateEmail } = await import("@/lib/email-send.server");
-    const res = await queueTemplateEmail({
-      templateName: "birthday-greeting",
-      recipientEmail: p.email,
-      templateData: {
-        first_name: p.vorname,
-        child,
-        age: child ? p.wirdAlt : null,
-        family: child ? `Familie ${m.last_name ?? p.nachname}`.trim() : null,
-      },
-      // Pro Person und Jahr höchstens einmal
-      idempotencyKey: `birthday-${data.key}-${p.tag.slice(0, 4)}`,
-      senderUserId: context.userId,
-      metadata: { birthday_key: data.key },
-    });
-    if (!res.queued) throw new Error("Die Mail konnte nicht versendet werden.");
+    if ((await birthdayGreetingsSent(today)).has(data.key))
+      throw new Error("Es wurde in diesem Jahr bereits gratuliert.");
+    if (!(await sendBirthdayGreetingTo(m, p, context.userId)))
+      throw new Error("Die Mail konnte nicht versendet werden.");
     await audit(context.userId, "birthday.greeting.sent", { membership_id: membershipId });
     return { ok: true as const };
   });
