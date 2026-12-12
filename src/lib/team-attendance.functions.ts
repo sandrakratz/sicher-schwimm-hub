@@ -390,7 +390,7 @@ export const getHourlyStats = createServerFn({ method: "POST" })
         fetchIn<any>(courseIds, (c, f, t) =>
           admin
             .from("courses")
-            .select("id,name,location,program_id")
+            .select("id,name,location,program_id,archived_at")
             .in("id", c)
             .order("id")
             .range(f, t),
@@ -476,7 +476,10 @@ export const getHourlyStats = createServerFn({ method: "POST" })
     const slots: StatSlot[] = [];
     for (const s of sessions) {
       const course = courseById.get(s.course_id);
+      // Termine nach dem Archivieren zählen nicht (z. B. Kurs nur geplant, nie gelaufen);
+      // wer nach Kursende archiviert, behält die gelaufenen Stunden in der Statistik.
       if (!course || isCancelled(s)) continue;
+      if (course.archived_at && String(course.archived_at).slice(0, 10) <= s.session_date) continue;
       const program = course.program_id ? programById.get(course.program_id) : null;
       const adultCourse = (program?.min_age_years ?? 0) >= 18;
       const records = attBySession.get(s.id) ?? [];
