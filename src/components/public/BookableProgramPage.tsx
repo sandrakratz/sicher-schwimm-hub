@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   ChevronRight,
   ClipboardList,
+  Glasses,
   HelpCircle,
   MapPin,
   Star,
@@ -34,6 +35,7 @@ import { formatDuration, formatPrice } from "@/lib/format";
 import { LABELS } from "@/lib/labels";
 import { parseRequirementLines } from "@/lib/upcoming-programs";
 import { isAdultProgram } from "@/lib/adult-course";
+import { EXAM_AIDS_FORBIDDEN, TRAINING_AIDS_ALLOWED } from "@/lib/training-aids";
 import type { CourseProgram, CourseTerm } from "@/lib/courses-public.functions";
 import { BlockedBookingDialog, BookingResultDialog } from "./BookingOutcomeDialogs";
 import { ChildBookingDialog } from "./ChildBookingDialog";
@@ -284,6 +286,23 @@ export function BookableProgramPage({ program }: { program: CourseProgram }) {
               </p>
             </CardContent>
           </Card>
+
+          {!isAdult && (
+            <div className="rounded-xl border-2 border-accent/40 bg-accent/10 p-5 flex items-start gap-3">
+              <Glasses className="h-6 w-6 text-accent shrink-0" aria-hidden />
+              <div className="space-y-2 text-sm">
+                <p className="font-display font-bold text-primary-deep">
+                  Schwimmbrille, Tauchbrille, Neopren?
+                </p>
+                <p>
+                  <strong>Im Training ja:</strong> {TRAINING_AIDS_ALLOWED}
+                </p>
+                <p>
+                  <strong>Bei der Prüfung nein:</strong> {EXAM_AIDS_FORBIDDEN}
+                </p>
+              </div>
+            </div>
+          )}
 
           {/* Infos als Akkordeon */}
           <Accordion type="multiple" className="space-y-3">

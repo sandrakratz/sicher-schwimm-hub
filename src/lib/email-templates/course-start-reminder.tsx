@@ -14,6 +14,7 @@ import type { TemplateEntry } from "./registry";
 import { formatDateBerlin } from "@/lib/format";
 import { ORG } from "@/lib/billing-config";
 import { AbsenceLink } from "./course-blocks";
+import { EXAM_AIDS_FORBIDDEN, TRAINING_AIDS_ALLOWED } from "@/lib/training-aids";
 
 interface Props {
   parent_name?: string;
@@ -82,6 +83,17 @@ const Email = (p: Props) => {
               <Text style={{ whiteSpace: "pre-line" }}>{p.course_info}</Text>
             </>
           )}
+
+          <Hr />
+          <Text style={{ marginTop: "16px" }}>
+            <strong>Schwimmbrille, Tauchbrille, Neopren?</strong>
+          </Text>
+          <Text style={{ margin: "4px 0" }}>
+            <strong>Im Training ja:</strong> {TRAINING_AIDS_ALLOWED}
+          </Text>
+          <Text style={{ margin: "4px 0" }}>
+            <strong>Bei der Prüfung nein:</strong> {EXAM_AIDS_FORBIDDEN}
+          </Text>
 
           <AbsenceLink url={p.absence_url} />
 

@@ -6,6 +6,7 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
+import { EXAM_AIDS_FORBIDDEN, TRAINING_AIDS_ALLOWED } from "@/lib/training-aids";
 
 export const Route = createFileRoute("/faq")({
   head: () => ({
@@ -89,7 +90,7 @@ const faqs = [
   },
   {
     q: "Darf mein Kind mit Schwimmbrille oder Neoprenanzug teilnehmen?",
-    a: "Im Training ja: Erlaubt sind ein Neoprenanzug (Shorty), eine Tauchbrille zum Schwimmen und Tauchen sowie eine Schwimmbrille nur zum Schwimmen. Bei der Abzeichen-Prüfung sind dagegen keine Hilfsmittel erlaubt, also kein Neopren, keine Schwimm- oder Tauchbrille. Wer bei der Abnahme nicht darauf verzichtet, kann an der Prüfung nicht teilnehmen.",
+    a: `Im Training ja: ${TRAINING_AIDS_ALLOWED} ${EXAM_AIDS_FORBIDDEN}`,
   },
   {
     q: "Wie funktioniert das Mitgliederportal?",
