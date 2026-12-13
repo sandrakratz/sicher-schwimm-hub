@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { track } from "@/lib/analytics/client";
 import { useState, useEffect } from "react";
-import { Menu, X, LogIn } from "lucide-react";
+import { Menu, X, LogIn, Thermometer } from "lucide-react";
 import logo from "@/assets/sicher-schwimmen-rund.webp";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
@@ -52,6 +52,12 @@ export function SiteHeader() {
         </nav>
 
         <div className="hidden lg:flex items-center gap-2">
+          <Button asChild variant="outline" size="sm">
+            <Link to="/abmelden" search={{ token: undefined }}>
+              <Thermometer className="mr-1.5 h-4 w-4" />
+              Kind krank melden
+            </Link>
+          </Button>
           <Button asChild variant="ghost" size="sm">
             <Link to={hasSession ? "/portal" : "/auth"}>
               <LogIn className="mr-1.5 h-4 w-4" />
@@ -69,13 +75,17 @@ export function SiteHeader() {
           </Button>
         </div>
 
-        <button
-          className="lg:hidden rounded-md p-2"
-          onClick={() => setOpen(!open)}
-          aria-label="Menü"
-        >
-          {open ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
-        </button>
+        <div className="lg:hidden flex items-center gap-1">
+          <Button asChild variant="outline" size="sm">
+            <Link to="/abmelden" search={{ token: undefined }} onClick={() => setOpen(false)}>
+              <Thermometer className="mr-1 h-4 w-4" />
+              Krank melden
+            </Link>
+          </Button>
+          <button className="rounded-md p-2" onClick={() => setOpen(!open)} aria-label="Menü">
+            {open ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
+          </button>
+        </div>
       </div>
 
       {open && (
