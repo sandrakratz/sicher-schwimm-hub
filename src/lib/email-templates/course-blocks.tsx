@@ -78,8 +78,10 @@ export function SessionList({
 }
 
 /** Link zur Abmeldung einzelner Termine (z. B. bei Krankheit), ohne Konto. Nichts, wenn kein Link vorhanden ist. */
+/** Öffentliche Seite „Kind krank melden“ (Knopf im Seitenkopf, Suche per E-Mail + Geburtsdatum). */
+export const KRANK_MELDEN_URL = "https://sicher-schwimmen.com/abmelden";
+
 export function AbsenceLink({ url }: { url?: string | null }) {
-  if (!url) return null;
   return (
     <Section
       style={{
@@ -93,15 +95,26 @@ export function AbsenceLink({ url }: { url?: string | null }) {
       <Text style={{ margin: "0 0 4px" }}>
         <strong>Ihr Kind kann an einem Termin nicht teilnehmen?</strong>
       </Text>
+      {url && (
+        <Text style={{ margin: "0 0 6px", fontSize: "14px" }}>
+          Melden Sie es hier mit einem Tipp ab, die Trainer sehen es sofort:{" "}
+          <Link href={url} style={{ color: "#0c4a6e" }}>
+            Kind für einen Termin abmelden
+          </Link>
+        </Text>
+      )}
       <Text style={{ margin: "0 0 6px", fontSize: "14px" }}>
-        Melden Sie es hier mit einem Tipp ab, die Trainer sehen es sofort:{" "}
-        <Link href={url} style={{ color: "#0c4a6e" }}>
-          Kind für einen Termin abmelden
-        </Link>
+        {url ? "Mail nicht zur Hand? " : ""}Auf{" "}
+        <Link href={KRANK_MELDEN_URL} style={{ color: "#0c4a6e" }}>
+          sicher-schwimmen.com
+        </Link>{" "}
+        steht oben auf jeder Seite der Knopf <strong>„Kind krank melden“</strong>. Dort geben Sie
+        die E-Mail-Adresse dieser Buchung und das Geburtsdatum Ihres Kindes ein und melden den
+        Termin sofort ab. Ihr Handy kann sich das merken, dann genügt beim nächsten Mal ein Klick.
       </Text>
       <Text style={{ margin: 0, fontSize: "12px", color: "#475569" }}>
-        Dieser Link gehört nur zu Ihrer Buchung – bitte nicht weitergeben. Eine Abmeldung ändert
-        nichts an der Kursgebühr.
+        {url ? "Der Link gehört nur zu Ihrer Buchung – bitte nicht weitergeben. " : ""}Ein Grund ist
+        nicht nötig. Eine Abmeldung ändert nichts an der Kursgebühr.
       </Text>
     </Section>
   );

@@ -18,9 +18,9 @@ export function useCourseMailings() {
   async function handleSendAbsenceInvites() {
     if (
       !(await askConfirm({
-        title: "Abmelde-Link per Mail senden?",
+        title: "Info „Kind krank melden“ per Mail senden?",
         consequence:
-          "Eine einmalige Info-Mail mit dem Abmelde-Link geht jetzt an alle Familien mit bereits laufenden Kursen. Jede Adresse bekommt diese Mail nur ein einziges Mal, pro Klick werden bis zu 12 Familien bedient. Gesendete Mails kannst du nicht zurückholen.",
+          "Eine einmalige Info-Mail zum Knopf „Kind krank melden“ (mit persönlichem Abmelde-Link) geht jetzt an alle Familien mit bereits laufenden Kursen. Jede Adresse bekommt diese Mail nur ein einziges Mal, pro Klick werden bis zu 12 Familien bedient. Gesendete Mails kannst du nicht zurückholen.",
         confirmLabel: "Mail senden",
       }))
     )

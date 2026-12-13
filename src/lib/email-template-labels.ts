@@ -11,7 +11,7 @@ export const TEMPLATE_LABELS: Record<string, string> = {
   "course-rescheduled": "Kursstart verschoben",
   "course-cancelled": "Kurs abgesagt",
   "course-sessions-info": "Kurstermine – Übersicht nachgesendet (Eltern)",
-  "absence-invite": "Info: Kind per Link abmelden (Eltern, einmalig)",
+  "absence-invite": "Info: Kind krank melden (Eltern, einmalig)",
   "birthday-greeting": "Geburtstagsglückwunsch (Mitglied bzw. Eltern)",
   "partial-certificate": "Teilleistungsnachweis",
   "contact-message": "Kontaktnachricht (Benachrichtigung an den Verein)",
