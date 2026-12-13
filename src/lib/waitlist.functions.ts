@@ -127,6 +127,27 @@ export const joinWaitlist = createServerFn({ method: "POST" })
           );
         }
         programName = prog?.name ?? null;
+
+        // Die Warteliste ist nur für ausgebuchte Angebote: Gibt es einen Termin, den das Kind jetzt
+        // buchen kann, wird nicht eingetragen, sondern auf die direkte Buchung verwiesen.
+        const { bookableTermsFor } = await import("@/lib/courses-public.server");
+        const free = await bookableTermsFor(programId, data.childDob || null);
+        if (free) {
+          return {
+            ok: false as const,
+            freeTerms: {
+              programName: free.program.name,
+              slug: free.program.slug,
+              terms: free.terms.map((t) => ({
+                id: t.id,
+                startsOn: t.starts_on,
+                endsOn: t.ends_on,
+                schedule: t.schedule,
+                freeSlots: t.free_slots,
+              })),
+            },
+          };
+        }
       }
 
       const { data: inserted, error } = await supabaseAdmin

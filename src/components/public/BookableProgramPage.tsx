@@ -262,9 +262,7 @@ export function BookableProgramPage({ program }: { program: CourseProgram }) {
                   <CourseTermCard
                     key={t.id}
                     term={t}
-                    program={program}
                     bookLabel={bookLabel}
-                    showWaitlist={hasFree}
                     onBook={() => {
                       track("cta_click", { cta: "kurs_verbindlich_buchen" });
                       setBookingTerm(t);

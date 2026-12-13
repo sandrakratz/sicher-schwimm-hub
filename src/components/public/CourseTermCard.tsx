@@ -1,11 +1,9 @@
-import { Link } from "@tanstack/react-router";
 import { CalendarDays, ChevronRight, Clock, MapPin, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { termStatus } from "@/lib/course-status";
 import { formatDateBerlin, todayBerlinIso } from "@/lib/format";
-import { LABELS } from "@/lib/labels";
-import type { CourseProgram, CourseTerm } from "@/lib/courses-public.functions";
+import type { CourseTerm } from "@/lib/courses-public.functions";
 import { formatTermRange, freeSlotsText } from "./course-page-helpers";
 
 /** Hinweisbox innerhalb einer Terminkarte (Vorbehalt, Uhrzeiten). */
@@ -50,20 +48,18 @@ function TermDates({ dates }: { dates: CourseTerm["dates"] }) {
   );
 }
 
-/** Ein buchbarer Termin mit allen Eckdaten und dem passenden Knopf (Buchen / Warteliste). */
+/**
+ * Ein Termin mit allen Eckdaten und dem Buchen-Knopf. Volle Termine zeigen nur „Ausgebucht“:
+ * Die Warteliste bietet die Seite zentral an, und zwar nur, wenn kein Termin buchbar ist.
+ */
 export function CourseTermCard({
   term: t,
-  program,
   bookLabel,
   onBook,
-  showWaitlist = true,
 }: {
   term: CourseTerm;
-  program: Pick<CourseProgram, "slug" | "waitlist_open">;
   bookLabel: string;
   onBook: () => void;
-  /** false, wenn die Seite die Warteliste bereits an zentraler Stelle anbietet (alle Termine voll). */
-  showWaitlist?: boolean;
 }) {
   return (
     <div className="rounded-xl border bg-card p-4 md:p-5 flex flex-col sm:flex-row sm:items-center gap-4">
@@ -127,12 +123,6 @@ export function CourseTermCard({
         {!t.is_full ? (
           <Button variant="accent" size="lg" onClick={onBook}>
             {bookLabel} <ChevronRight className="h-4 w-4" />
-          </Button>
-        ) : program.waitlist_open && showWaitlist ? (
-          <Button asChild variant="outline">
-            <Link to="/warteliste" search={{ programm: program.slug }}>
-              {LABELS.waitlistCta}
-            </Link>
           </Button>
         ) : (
           <p className="text-sm font-medium text-muted-foreground">Ausgebucht</p>

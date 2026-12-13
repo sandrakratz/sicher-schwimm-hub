@@ -10,9 +10,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { HoneypotField, SubmitButton } from "@/components/form-support";
 import { toast } from "sonner";
-import { CheckCircle2, ListOrdered } from "lucide-react";
+import { CalendarDays, CheckCircle2, ChevronRight, ListOrdered } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { joinWaitlist } from "@/lib/waitlist.functions";
+import { listCoursePrograms } from "@/lib/courses-public.functions";
+import { formatTermRange, freeSlotsText } from "@/components/public/course-page-helpers";
 import { useContactDefaults } from "@/hooks/use-contact-defaults";
 
 export const Route = createFileRoute("/warteliste")({
@@ -42,11 +45,65 @@ export const Route = createFileRoute("/warteliste")({
   component: WaitlistPage,
 });
 
+type FreeTerms = {
+  programName: string;
+  slug: string;
+  terms: Array<{
+    id: string;
+    startsOn: string | null;
+    endsOn: string | null;
+    schedule: string | null;
+    freeSlots: number | null;
+  }>;
+};
+
+/** Hinweis statt Warteliste: Im gewählten Angebot gibt es Termine, die direkt buchbar sind. */
+function FreeTermsNotice({ free, checked }: { free: FreeTerms; checked: boolean }) {
+  return (
+    <div className="mb-6 rounded-xl border-2 border-accent bg-accent/10 p-5" role="status">
+      <p className="font-display text-lg font-bold text-primary-deep">
+        Für „{free.programName}“ sind noch Plätze frei
+      </p>
+      <p className="mt-1 text-sm text-muted-foreground">
+        {checked
+          ? "Für Ihr Kind gibt es einen passenden Termin mit freien Plätzen. Die Warteliste ist nur für ausgebuchte Kurse – bitte buchen Sie direkt."
+          : "Die Warteliste ist nur für ausgebuchte Kurse. Bitte buchen Sie einen freien Termin direkt."}
+      </p>
+      <ul className="mt-3 space-y-2">
+        {free.terms.map((t) => (
+          <li key={t.id} className="flex items-start gap-2 text-sm">
+            <CalendarDays className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+            <span>
+              <span className="font-semibold">{formatTermRange(t.startsOn, t.endsOn)}</span>
+              {t.schedule ? ` · ${t.schedule}` : ""}
+              {t.freeSlots != null ? ` · noch ${freeSlotsText(t.freeSlots)}` : ""}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <Button asChild variant="accent" className="mt-4">
+        <Link to="/kurse/$slug" params={{ slug: free.slug }}>
+          Termin wählen &amp; buchen <ChevronRight className="h-4 w-4" />
+        </Link>
+      </Button>
+      {!checked && (
+        <p className="mt-3 text-xs text-muted-foreground">
+          Passt keiner dieser Termine zum Alter Ihres Kindes, können Sie es unten auf die Warteliste
+          setzen.
+        </p>
+      )}
+    </div>
+  );
+}
+
 function WaitlistPage() {
   const search = useSearch({ from: "/warteliste" });
   const ft = useFormTracking("warteliste");
   const [done, setDone] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  // Vom Server bestätigt: Für dieses Kind gibt es einen buchbaren Termin (Alter geprüft)
+  const [serverFree, setServerFree] = useState<FreeTerms | null>(null);
 
   const { data: programs } = useQuery({
     queryKey: ["public-programs"],
@@ -61,7 +118,32 @@ function WaitlistPage() {
     },
   });
 
+  // Freie Plätze je Angebot (gleiche Berechnung wie auf den Kursseiten)
+  const { data: offers } = useQuery({
+    queryKey: ["public-course-programs"],
+    queryFn: () => listCoursePrograms(),
+  });
+
   const preselected = programs?.find((p) => p.slug === search.programm)?.id;
+  const currentId = selectedId ?? preselected ?? null;
+  const currentOffer = offers?.find((o) => o.id === currentId);
+  const openFree: FreeTerms | null =
+    currentOffer && currentOffer.bookable && currentOffer.open_terms > 0
+      ? {
+          programName: currentOffer.name,
+          slug: currentOffer.slug,
+          terms: currentOffer.terms
+            .filter((t) => !t.is_full)
+            .map((t) => ({
+              id: t.id,
+              startsOn: t.starts_on,
+              endsOn: t.ends_on,
+              schedule: t.schedule,
+              freeSlots: t.free_slots,
+            })),
+        }
+      : null;
+  const notice = serverFree ?? openFree;
   const { defaults, ready } = useContactDefaults();
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -117,6 +199,12 @@ function WaitlistPage() {
           contactPermission: true,
         },
       });
+      if (!res.ok && "freeTerms" in res && res.freeTerms) {
+        ft.failed("freie_plaetze");
+        setServerFree(res.freeTerms);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        return;
+      }
       if (!res.ok) {
         ft.failed("abgelehnt");
         toast.error("Eintrag nicht möglich. Bitte wenden Sie sich an info@sicher-schwimmen.com.");
@@ -170,6 +258,8 @@ function WaitlistPage() {
           </p>
         </div>
 
+        {notice && <FreeTermsNotice free={notice} checked={Boolean(serverFree)} />}
+
         <Card>
           <CardContent className="pt-6">
             {!ready ? (
@@ -192,6 +282,10 @@ function WaitlistPage() {
                     name="program_id"
                     required
                     defaultValue={preselected ?? ""}
+                    onChange={(e) => {
+                      setSelectedId(e.target.value || null);
+                      setServerFree(null);
+                    }}
                     className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
                   >
                     <option value="" disabled>
