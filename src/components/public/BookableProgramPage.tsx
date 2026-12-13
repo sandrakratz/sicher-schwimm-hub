@@ -31,7 +31,7 @@ import { track } from "@/lib/analytics/client";
 import { useExperiment } from "@/lib/analytics/useExperiment";
 import { BILLING } from "@/lib/billing-config";
 import { programAvailability } from "@/lib/course-status";
-import { formatDuration, formatPrice } from "@/lib/format";
+import { addDaysIso, formatDateBerlin, formatDuration, formatPrice } from "@/lib/format";
 import { LABELS } from "@/lib/labels";
 import { parseRequirementLines } from "@/lib/upcoming-programs";
 import { isAdultProgram } from "@/lib/adult-course";
@@ -138,6 +138,13 @@ export function BookableProgramPage({ program }: { program: CourseProgram }) {
     program.free_slots_total ??
     program.terms.reduce((s, t) => s + (t.is_full ? 0 : (t.free_slots ?? 0)), 0);
   const hasFree = openTerms > 0;
+  // Bei freien Plätzen gilt die Warteliste nur für Kurse nach dem letzten freien Termin
+  const lastFreeStart = program.terms
+    .filter((t) => !t.is_full && t.starts_on)
+    .map((t) => t.starts_on as string)
+    .sort()
+    .at(-1);
+  const laterWaitlistFrom = hasFree && lastFreeStart ? addDaysIso(lastFreeStart, 1) : null;
   const facts = programFacts(program);
   const waitlistLink = () =>
     program.waitlist_open ? (
@@ -262,15 +269,26 @@ export function BookableProgramPage({ program }: { program: CourseProgram }) {
                   <CourseTermCard
                     key={t.id}
                     term={t}
-                    program={program}
                     bookLabel={bookLabel}
-                    showWaitlist={hasFree}
                     onBook={() => {
                       track("cta_click", { cta: "kurs_verbindlich_buchen" });
                       setBookingTerm(t);
                     }}
                   />
                 ))
+              )}
+
+              {laterWaitlistFrom && program.waitlist_open && (
+                <p className="text-sm text-muted-foreground">
+                  Kein passender Termin dabei?{" "}
+                  <Link
+                    to="/warteliste"
+                    search={{ programm: program.slug }}
+                    className="text-primary underline font-semibold"
+                  >
+                    Auf die Warteliste für Kurse ab {formatDateBerlin(laterWaitlistFrom)}
+                  </Link>
+                </p>
               )}
 
               <p className="text-xs text-muted-foreground">

@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { todayBerlinIso, fullName } from "@/lib/format";
+import { todayBerlinIso, fullName, formatDateBerlin } from "@/lib/format";
 import { fetchAll, fetchIn } from "@/lib/fetch-all";
 import { escapeLike } from "@/lib/like";
 import type { Database } from "@/integrations/supabase/types";
@@ -44,6 +44,8 @@ const joinSchema = z
     notes: z.string().trim().max(2000).optional().or(z.literal("")),
     gdprConsent: z.literal(true),
     contactPermission: z.literal(true),
+    /** Eltern haben bestätigt: nur Kurse nach dem letzten Termin mit freien Plätzen. */
+    laterOnly: z.boolean().optional(),
     website: z.string().max(0).optional(),
   })
   // Ohne Kursangebot bekäme der Eintrag nie ein automatisches Angebot – das Formular verlangt den
@@ -115,6 +117,7 @@ export const joinWaitlist = createServerFn({ method: "POST" })
         }
       }
       let programName: string | null = null;
+      let availableFrom: string | null = null;
       if (programId) {
         const { data: prog } = await supabaseAdmin
           .from("course_programs")
@@ -127,6 +130,33 @@ export const joinWaitlist = createServerFn({ method: "POST" })
           );
         }
         programName = prog?.name ?? null;
+
+        // Die Warteliste ist keine Reserve für ausgebuchte Termine: Gibt es einen Termin, den das
+        // Kind jetzt buchen kann, gilt der Eintrag nur für Kurse, die nach dem letzten freien Termin
+        // beginnen (available_from). Das müssen die Eltern ausdrücklich bestätigen (laterOnly).
+        const { bookableTermsFor } = await import("@/lib/courses-public.server");
+        const free = await bookableTermsFor(programId, data.childDob || null);
+        if (free) {
+          if (!data.laterOnly || !free.availableFrom) {
+            return {
+              ok: false as const,
+              freeTerms: {
+                programName: free.program.name,
+                slug: free.program.slug,
+                availableFrom: free.availableFrom,
+                terms: free.terms.map((t) => ({
+                  id: t.id,
+                  startsOn: t.starts_on,
+                  endsOn: t.ends_on,
+                  schedule: t.schedule,
+                  freeSlots: t.free_slots,
+                })),
+              },
+            };
+          }
+          availableFrom = free.availableFrom;
+          courseName = `Kurse mit Beginn ab ${formatDateBerlin(availableFrom)}`;
+        }
       }
 
       const { data: inserted, error } = await supabaseAdmin
@@ -146,6 +176,7 @@ export const joinWaitlist = createServerFn({ method: "POST" })
             .join("\n"),
           gdpr_consent: true,
           status: "waiting",
+          available_from: availableFrom,
         })
         .select("id")
         .maybeSingle();

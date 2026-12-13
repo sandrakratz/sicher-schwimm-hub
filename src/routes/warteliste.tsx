@@ -10,9 +10,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { HoneypotField, SubmitButton } from "@/components/form-support";
 import { toast } from "sonner";
-import { CheckCircle2, ListOrdered } from "lucide-react";
+import { CalendarDays, CheckCircle2, ChevronRight, ListOrdered } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { joinWaitlist } from "@/lib/waitlist.functions";
+import { listCoursePrograms } from "@/lib/courses-public.functions";
+import { formatTermRange, freeSlotsText } from "@/components/public/course-page-helpers";
+import { addDaysIso, formatDateBerlin } from "@/lib/format";
 import { useContactDefaults } from "@/hooks/use-contact-defaults";
 
 export const Route = createFileRoute("/warteliste")({
@@ -42,11 +46,73 @@ export const Route = createFileRoute("/warteliste")({
   component: WaitlistPage,
 });
 
+type FreeTerms = {
+  programName: string;
+  slug: string;
+  /** Warteliste nur für Kurse mit Beginn ab diesem Tag (Tag nach dem letzten freien Termin). */
+  availableFrom: string | null;
+  terms: Array<{
+    id: string;
+    startsOn: string | null;
+    endsOn: string | null;
+    schedule: string | null;
+    freeSlots: number | null;
+  }>;
+};
+
+/**
+ * Hinweis bei freien Plätzen: Erst direkt buchen. Die Warteliste gilt dann nur für Kurse, die nach
+ * dem letzten freien Termin beginnen, nicht als Reserve für schon ausgebuchte Termine.
+ */
+function FreeTermsNotice({ free, checked }: { free: FreeTerms; checked: boolean }) {
+  return (
+    <div className="mb-6 rounded-xl border-2 border-accent bg-accent/10 p-5" role="status">
+      <p className="font-display text-lg font-bold text-primary-deep">
+        Für „{free.programName}“ sind noch Plätze frei
+      </p>
+      <p className="mt-1 text-sm text-muted-foreground">
+        {checked
+          ? "Für Ihr Kind gibt es einen passenden Termin mit freien Plätzen. Bitte buchen Sie direkt:"
+          : "Bitte buchen Sie einen freien Termin direkt:"}
+      </p>
+      <ul className="mt-3 space-y-2">
+        {free.terms.map((t) => (
+          <li key={t.id} className="flex items-start gap-2 text-sm">
+            <CalendarDays className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+            <span>
+              <span className="font-semibold">{formatTermRange(t.startsOn, t.endsOn)}</span>
+              {t.schedule ? ` · ${t.schedule}` : ""}
+              {t.freeSlots != null ? ` · noch ${freeSlotsText(t.freeSlots)}` : ""}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <Button asChild variant="accent" className="mt-4">
+        <Link to="/kurse/$slug" params={{ slug: free.slug }}>
+          Termin wählen &amp; buchen <ChevronRight className="h-4 w-4" />
+        </Link>
+      </Button>
+      {free.availableFrom && (
+        <p className="mt-4 text-sm text-muted-foreground">
+          Passt Ihnen keiner dieser Termine? Dann können Sie Ihr Kind unten auf die Warteliste für
+          Kurse mit Beginn <strong>ab {formatDateBerlin(free.availableFrom)}</strong> setzen. Für
+          frühere, bereits ausgebuchte Termine führen wir keine Warteliste.
+        </p>
+      )}
+    </div>
+  );
+}
+
 function WaitlistPage() {
   const search = useSearch({ from: "/warteliste" });
   const ft = useFormTracking("warteliste");
   const [done, setDone] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  // Vom Server bestätigt: Für dieses Kind gibt es einen buchbaren Termin (Alter geprüft)
+  const [serverFree, setServerFree] = useState<FreeTerms | null>(null);
+  // Eingetragen nur für spätere Kurse (für die Bestätigungsseite)
+  const [doneFrom, setDoneFrom] = useState<string | null>(null);
 
   const { data: programs } = useQuery({
     queryKey: ["public-programs"],
@@ -61,7 +127,37 @@ function WaitlistPage() {
     },
   });
 
+  // Freie Plätze je Angebot (gleiche Berechnung wie auf den Kursseiten)
+  const { data: offers } = useQuery({
+    queryKey: ["public-course-programs"],
+    queryFn: () => listCoursePrograms(),
+  });
+
   const preselected = programs?.find((p) => p.slug === search.programm)?.id;
+  const currentId = selectedId ?? preselected ?? null;
+  const currentOffer = offers?.find((o) => o.id === currentId);
+  const openTerms = currentOffer?.terms.filter((t) => !t.is_full) ?? [];
+  const lastFreeStart = openTerms
+    .map((t) => t.starts_on)
+    .filter((d): d is string => !!d)
+    .sort()
+    .at(-1);
+  const openFree: FreeTerms | null =
+    currentOffer && currentOffer.bookable && openTerms.length > 0
+      ? {
+          programName: currentOffer.name,
+          slug: currentOffer.slug,
+          availableFrom: lastFreeStart ? addDaysIso(lastFreeStart, 1) : null,
+          terms: openTerms.map((t) => ({
+            id: t.id,
+            startsOn: t.starts_on,
+            endsOn: t.ends_on,
+            schedule: t.schedule,
+            freeSlots: t.free_slots,
+          })),
+        }
+      : null;
+  const notice = serverFree ?? openFree;
   const { defaults, ready } = useContactDefaults();
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -115,14 +211,22 @@ function WaitlistPage() {
           notes: String(fd.get("notes") || ""),
           gdprConsent: true,
           contactPermission: true,
+          laterOnly: Boolean(notice?.availableFrom),
         },
       });
+      if (!res.ok && "freeTerms" in res && res.freeTerms) {
+        ft.failed("freie_plaetze");
+        setServerFree(res.freeTerms);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        return;
+      }
       if (!res.ok) {
         ft.failed("abgelehnt");
         toast.error("Eintrag nicht möglich. Bitte wenden Sie sich an info@sicher-schwimmen.com.");
         return;
       }
       ft.succeeded();
+      setDoneFrom(notice?.availableFrom ?? null);
       setDone(true);
     } catch (err) {
       console.error(err);
@@ -142,8 +246,11 @@ function WaitlistPage() {
             Sie stehen auf der Warteliste
           </h1>
           <p className="text-lg text-muted-foreground">
-            Wir haben Ihnen eine Bestätigung per E-Mail geschickt. Sobald ein Platz frei wird,
-            erhalten Sie automatisch ein Platzangebot mit Zusage-Link.
+            Wir haben Ihnen eine Bestätigung per E-Mail geschickt.
+            {doneFrom
+              ? ` Sie warten auf Kurse mit Beginn ab ${formatDateBerlin(doneFrom)}.`
+              : ""}{" "}
+            Sobald ein Platz frei wird, erhalten Sie automatisch ein Platzangebot mit Zusage-Link.
           </p>
           <p className="mt-6 text-sm text-muted-foreground">
             <Link to="/kurse" className="underline">
@@ -170,6 +277,8 @@ function WaitlistPage() {
           </p>
         </div>
 
+        {notice && <FreeTermsNotice free={notice} checked={Boolean(serverFree)} />}
+
         <Card>
           <CardContent className="pt-6">
             {!ready ? (
@@ -191,7 +300,11 @@ function WaitlistPage() {
                     id="program_id"
                     name="program_id"
                     required
-                    defaultValue={preselected ?? ""}
+                    value={currentId ?? ""}
+                    onChange={(e) => {
+                      setSelectedId(e.target.value || null);
+                      setServerFree(null);
+                    }}
                     className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
                   >
                     <option value="" disabled>
@@ -336,7 +449,11 @@ function WaitlistPage() {
                   </Label>
                 </div>
 
-                <SubmitButton loading={loading}>Auf die Warteliste setzen</SubmitButton>
+                <SubmitButton loading={loading}>
+                  {notice?.availableFrom
+                    ? `Auf die Warteliste für Kurse ab ${formatDateBerlin(notice.availableFrom)}`
+                    : "Auf die Warteliste setzen"}
+                </SubmitButton>
               </form>
             )}
           </CardContent>
