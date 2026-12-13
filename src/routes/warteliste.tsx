@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { joinWaitlist } from "@/lib/waitlist.functions";
 import { listCoursePrograms } from "@/lib/courses-public.functions";
-import { formatTermRange, freeSlotsText } from "@/components/public/course-page-helpers";
+import { formatTermRange } from "@/components/public/course-page-helpers";
 import { addDaysIso, formatDateBerlin } from "@/lib/format";
 import { useContactDefaults } from "@/hooks/use-contact-defaults";
 
@@ -56,7 +56,6 @@ type FreeTerms = {
     startsOn: string | null;
     endsOn: string | null;
     schedule: string | null;
-    freeSlots: number | null;
   }>;
 };
 
@@ -82,7 +81,6 @@ function FreeTermsNotice({ free, checked }: { free: FreeTerms; checked: boolean 
             <span>
               <span className="font-semibold">{formatTermRange(t.startsOn, t.endsOn)}</span>
               {t.schedule ? ` · ${t.schedule}` : ""}
-              {t.freeSlots != null ? ` · noch ${freeSlotsText(t.freeSlots)}` : ""}
             </span>
           </li>
         ))}
@@ -153,7 +151,6 @@ function WaitlistPage() {
             startsOn: t.starts_on,
             endsOn: t.ends_on,
             schedule: t.schedule,
-            freeSlots: t.free_slots,
           })),
         }
       : null;

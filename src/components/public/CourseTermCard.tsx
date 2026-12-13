@@ -1,21 +1,19 @@
-import { CalendarDays, ChevronRight, Clock, MapPin, Users } from "lucide-react";
+import { CalendarDays, ChevronRight, Clock, MapPin } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { termStatus } from "@/lib/course-status";
 import { formatDateBerlin, todayBerlinIso } from "@/lib/format";
 import type { CourseTerm } from "@/lib/courses-public.functions";
-import { formatTermRange, freeSlotsText } from "./course-page-helpers";
+import { formatTermRange } from "./course-page-helpers";
 
 /** Hinweisbox innerhalb einer Terminkarte (Vorbehalt, Uhrzeiten). */
 const NOTICE = "text-sm ml-7 rounded bg-accent/15 px-2 py-1 text-foreground";
 
 function TermStatusBadge({ term }: { term: CourseTerm }) {
-  const st = termStatus(Boolean(term.is_full), term.free_slots);
-  const label =
-    !term.is_full && term.free_slots != null ? `Noch ${freeSlotsText(term.free_slots)}` : st.label;
+  const st = termStatus(Boolean(term.is_full));
   return (
     <Badge variant="outline" className={st.className}>
-      {label}
+      {st.label}
     </Badge>
   );
 }
@@ -62,8 +60,6 @@ export function CourseTermCard({
   onBook: () => void;
 }) {
   const started = Boolean(t.starts_on && t.starts_on.slice(0, 10) < todayBerlinIso());
-  // Mindestzahl ist nur vor Kursbeginn eine Information; ein laufender Kurs findet statt
-  const minParticipants = started ? null : t.min_participants;
   return (
     <div className="rounded-xl border bg-card p-4 md:p-5 flex flex-col sm:flex-row sm:items-center gap-4">
       <div className="flex-1 space-y-1">
@@ -88,12 +84,6 @@ export function CourseTermCard({
             {t.location}
           </div>
         )}
-        <div className="text-sm text-muted-foreground flex items-center gap-2 pl-7">
-          <Users className="h-4 w-4" />
-          {t.max_participants != null
-            ? `Max. ${t.max_participants} Kinder pro Kurs`
-            : "Plätze auf Anfrage"}
-        </div>
         {started && (
           <p className="pl-7 pt-1 text-sm font-medium text-primary-deep">
             Dieser Kurs läuft bereits. Bei späterem Einstieg reduziert sich der Kursbeitrag bei der
@@ -108,15 +98,11 @@ export function CourseTermCard({
           </div>
         )}
         {t.time_notice && <div className={NOTICE}>{t.time_notice}</div>}
-        {(minParticipants || t.lanes) && (
+        {t.lanes ? (
           <div className="text-xs text-muted-foreground pl-7">
-            {t.lanes ? `${t.lanes} ${t.lanes === 1 ? "Bahn" : "Bahnen"}` : ""}
-            {t.lanes && minParticipants ? " · " : ""}
-            {minParticipants
-              ? `Der Kurs findet ab ${minParticipants} Anmeldungen statt. Kommt er nicht zustande, erstatten wir bereits gezahlte Gebühren vollständig.`
-              : ""}
+            {t.lanes} {t.lanes === 1 ? "Bahn" : "Bahnen"}
           </div>
-        )}
+        ) : null}
         <div className="pl-7 pt-1">
           <TermStatusBadge term={t} />
         </div>

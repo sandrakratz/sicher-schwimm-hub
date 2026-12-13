@@ -32,52 +32,35 @@ export function programStatus(
   return { tone, label, className: TONE_CLASS[tone] };
 }
 
-/** Status eines einzelnen Kurstermins. */
-export function termStatus(
-  isFull: boolean,
-  freeSlots: number | null | undefined,
-): {
+/** Status eines einzelnen Kurstermins. Öffentlich ohne Platzzahlen, nur frei oder ausgebucht. */
+export function termStatus(isFull: boolean): {
   tone: CourseStatusTone;
   label: string;
   className: string;
 } {
   const tone: CourseStatusTone = isFull ? "full" : "open";
-  const label = isFull
-    ? "Ausgebucht"
-    : freeSlots != null
-      ? freeSlots === 1
-        ? "1 freier Platz"
-        : `${freeSlots} freie Plätze`
-      : "Plätze frei";
-  return { tone, label, className: TONE_CLASS[tone] };
+  return { tone, label: isFull ? "Ausgebucht" : "Plätze frei", className: TONE_CLASS[tone] };
 }
 
 /**
- * Verfügbarkeit eines Kursangebots inkl. freier Plätze und Warteliste –
- * für Eltern verständlich formuliert.
+ * Verfügbarkeit eines Kursangebots inkl. Warteliste – für Eltern verständlich formuliert.
+ * Platzzahlen werden öffentlich bewusst nicht genannt.
  */
 export function programAvailability(input: {
   openTerms: number;
   hasTerms: boolean;
-  freeSlotsTotal: number | null;
   waitlistCount: number;
 }): { tone: CourseStatusTone; label: string; className: string; detail: string } {
-  const { openTerms, hasTerms, freeSlotsTotal, waitlistCount } = input;
+  const { openTerms, hasTerms, waitlistCount } = input;
   const waitNote =
     waitlistCount > 0
       ? `${waitlistCount} Familie${waitlistCount > 1 ? "n" : ""} auf der Warteliste`
       : "Noch niemand auf der Warteliste";
 
   if (openTerms > 0) {
-    const label =
-      freeSlotsTotal != null && freeSlotsTotal > 0
-        ? freeSlotsTotal === 1
-          ? "1 freier Platz"
-          : `${freeSlotsTotal} freie Plätze`
-        : "Plätze frei";
     return {
       tone: "open",
-      label,
+      label: "Plätze frei",
       className: TONE_CLASS.open,
       detail: `${openTerms} ${openTerms > 1 ? "buchbare Zeiträume" : "buchbarer Zeitraum"} · ${waitNote}`,
     };

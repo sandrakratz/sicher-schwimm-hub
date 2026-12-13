@@ -15,14 +15,11 @@ export interface CourseTerm {
   ends_on: string | null;
   schedule: string | null;
   location: string | null;
-  max_participants: number | null;
-  confirmed_count: number;
-  free_slots: number | null;
+  /** Platzzahlen bleiben intern; öffentlich nur „frei“ oder „ausgebucht“. */
   is_full: boolean;
   price_member: number | null;
   price_non_member: number | null;
   course_info: string | null;
-  min_participants: number | null;
   lanes: number | null;
   start_tentative: boolean;
   tentative_note: string | null;
@@ -59,8 +56,6 @@ export interface CourseProgram {
   course_info: string | null;
   terms: Array<CourseTerm>;
   open_terms: number;
-  /** Summe der freien Plätze über alle Termine (null, wenn keine Kapazität hinterlegt ist) */
-  free_slots_total: number | null;
   /** Anzahl wartender Familien auf der Warteliste dieses Angebots */
   waitlist_count: number;
 }

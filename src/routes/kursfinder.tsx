@@ -249,9 +249,6 @@ function Recommendation({
                       <MapPin className="h-3.5 w-3.5" aria-hidden="true" /> {t.location}
                     </span>
                   )}
-                  {t.free_slots != null && (
-                    <span className="font-semibold text-success">{t.free_slots} frei</span>
-                  )}
                 </div>
               </li>
             ))}

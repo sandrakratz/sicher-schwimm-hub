@@ -381,7 +381,7 @@ export function AdultCoursePage({ program }: { program: CourseProgram }) {
     [CalendarDays, `Geplanter Start: ${ADULT_COURSE_START_LABEL}`],
     [Clock, "Samstags, 10 × 45 Minuten Wasserzeit"],
     [MapPin, "Sportschule Hennef"],
-    [Users, "Kleine Gruppe, zunächst max. 8 Personen"],
+    [Users, "Kleine Gruppe"],
     [Tag, `${member} € Mitglieder / ${nonMember} € Nichtmitglieder`],
   ];
 
@@ -470,7 +470,7 @@ export function AdultCoursePage({ program }: { program: CourseProgram }) {
               <li>Geplanter Start: Samstag, {ADULT_COURSE_START_LABEL}</li>
               <li>10 Termine mit jeweils 45 Minuten Wasserzeit</li>
               <li>Ausschließlich samstags, in der Sportschule Hennef</li>
-              <li>Kleine Lerngruppe mit zunächst maximal 8 Teilnehmenden</li>
+              <li>Kleine Lerngruppe</li>
             </ul>
             <p className="rounded-md bg-muted p-3 text-sm text-muted-foreground">
               <strong>Uhrzeiten noch offen:</strong> Sie richten sich nach der Belegung der
