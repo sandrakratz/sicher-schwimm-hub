@@ -16,6 +16,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { joinWaitlist } from "@/lib/waitlist.functions";
 import { listCoursePrograms } from "@/lib/courses-public.functions";
 import { formatTermRange, freeSlotsText } from "@/components/public/course-page-helpers";
+import { addDaysIso, formatDateBerlin } from "@/lib/format";
 import { useContactDefaults } from "@/hooks/use-contact-defaults";
 
 export const Route = createFileRoute("/warteliste")({
@@ -48,6 +49,8 @@ export const Route = createFileRoute("/warteliste")({
 type FreeTerms = {
   programName: string;
   slug: string;
+  /** Warteliste nur für Kurse mit Beginn ab diesem Tag (Tag nach dem letzten freien Termin). */
+  availableFrom: string | null;
   terms: Array<{
     id: string;
     startsOn: string | null;
@@ -57,7 +60,10 @@ type FreeTerms = {
   }>;
 };
 
-/** Hinweis statt Warteliste: Im gewählten Angebot gibt es Termine, die direkt buchbar sind. */
+/**
+ * Hinweis bei freien Plätzen: Erst direkt buchen. Die Warteliste gilt dann nur für Kurse, die nach
+ * dem letzten freien Termin beginnen, nicht als Reserve für schon ausgebuchte Termine.
+ */
 function FreeTermsNotice({ free, checked }: { free: FreeTerms; checked: boolean }) {
   return (
     <div className="mb-6 rounded-xl border-2 border-accent bg-accent/10 p-5" role="status">
@@ -66,8 +72,8 @@ function FreeTermsNotice({ free, checked }: { free: FreeTerms; checked: boolean 
       </p>
       <p className="mt-1 text-sm text-muted-foreground">
         {checked
-          ? "Für Ihr Kind gibt es einen passenden Termin mit freien Plätzen. Die Warteliste ist nur für ausgebuchte Kurse – bitte buchen Sie direkt."
-          : "Die Warteliste ist nur für ausgebuchte Kurse. Bitte buchen Sie einen freien Termin direkt."}
+          ? "Für Ihr Kind gibt es einen passenden Termin mit freien Plätzen. Bitte buchen Sie direkt:"
+          : "Bitte buchen Sie einen freien Termin direkt:"}
       </p>
       <ul className="mt-3 space-y-2">
         {free.terms.map((t) => (
@@ -86,10 +92,11 @@ function FreeTermsNotice({ free, checked }: { free: FreeTerms; checked: boolean 
           Termin wählen &amp; buchen <ChevronRight className="h-4 w-4" />
         </Link>
       </Button>
-      {!checked && (
-        <p className="mt-3 text-xs text-muted-foreground">
-          Passt keiner dieser Termine zum Alter Ihres Kindes, können Sie es unten auf die Warteliste
-          setzen.
+      {free.availableFrom && (
+        <p className="mt-4 text-sm text-muted-foreground">
+          Passt Ihnen keiner dieser Termine? Dann können Sie Ihr Kind unten auf die Warteliste für
+          Kurse mit Beginn <strong>ab {formatDateBerlin(free.availableFrom)}</strong> setzen. Für
+          frühere, bereits ausgebuchte Termine führen wir keine Warteliste.
         </p>
       )}
     </div>
@@ -104,6 +111,8 @@ function WaitlistPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   // Vom Server bestätigt: Für dieses Kind gibt es einen buchbaren Termin (Alter geprüft)
   const [serverFree, setServerFree] = useState<FreeTerms | null>(null);
+  // Eingetragen nur für spätere Kurse (für die Bestätigungsseite)
+  const [doneFrom, setDoneFrom] = useState<string | null>(null);
 
   const { data: programs } = useQuery({
     queryKey: ["public-programs"],
@@ -127,20 +136,25 @@ function WaitlistPage() {
   const preselected = programs?.find((p) => p.slug === search.programm)?.id;
   const currentId = selectedId ?? preselected ?? null;
   const currentOffer = offers?.find((o) => o.id === currentId);
+  const openTerms = currentOffer?.terms.filter((t) => !t.is_full) ?? [];
+  const lastFreeStart = openTerms
+    .map((t) => t.starts_on)
+    .filter((d): d is string => !!d)
+    .sort()
+    .at(-1);
   const openFree: FreeTerms | null =
-    currentOffer && currentOffer.bookable && currentOffer.open_terms > 0
+    currentOffer && currentOffer.bookable && openTerms.length > 0
       ? {
           programName: currentOffer.name,
           slug: currentOffer.slug,
-          terms: currentOffer.terms
-            .filter((t) => !t.is_full)
-            .map((t) => ({
-              id: t.id,
-              startsOn: t.starts_on,
-              endsOn: t.ends_on,
-              schedule: t.schedule,
-              freeSlots: t.free_slots,
-            })),
+          availableFrom: lastFreeStart ? addDaysIso(lastFreeStart, 1) : null,
+          terms: openTerms.map((t) => ({
+            id: t.id,
+            startsOn: t.starts_on,
+            endsOn: t.ends_on,
+            schedule: t.schedule,
+            freeSlots: t.free_slots,
+          })),
         }
       : null;
   const notice = serverFree ?? openFree;
@@ -197,6 +211,7 @@ function WaitlistPage() {
           notes: String(fd.get("notes") || ""),
           gdprConsent: true,
           contactPermission: true,
+          laterOnly: Boolean(notice?.availableFrom),
         },
       });
       if (!res.ok && "freeTerms" in res && res.freeTerms) {
@@ -211,6 +226,7 @@ function WaitlistPage() {
         return;
       }
       ft.succeeded();
+      setDoneFrom(notice?.availableFrom ?? null);
       setDone(true);
     } catch (err) {
       console.error(err);
@@ -230,8 +246,11 @@ function WaitlistPage() {
             Sie stehen auf der Warteliste
           </h1>
           <p className="text-lg text-muted-foreground">
-            Wir haben Ihnen eine Bestätigung per E-Mail geschickt. Sobald ein Platz frei wird,
-            erhalten Sie automatisch ein Platzangebot mit Zusage-Link.
+            Wir haben Ihnen eine Bestätigung per E-Mail geschickt.
+            {doneFrom
+              ? ` Sie warten auf Kurse mit Beginn ab ${formatDateBerlin(doneFrom)}.`
+              : ""}{" "}
+            Sobald ein Platz frei wird, erhalten Sie automatisch ein Platzangebot mit Zusage-Link.
           </p>
           <p className="mt-6 text-sm text-muted-foreground">
             <Link to="/kurse" className="underline">
@@ -281,7 +300,7 @@ function WaitlistPage() {
                     id="program_id"
                     name="program_id"
                     required
-                    defaultValue={preselected ?? ""}
+                    value={currentId ?? ""}
                     onChange={(e) => {
                       setSelectedId(e.target.value || null);
                       setServerFree(null);
@@ -430,7 +449,11 @@ function WaitlistPage() {
                   </Label>
                 </div>
 
-                <SubmitButton loading={loading}>Auf die Warteliste setzen</SubmitButton>
+                <SubmitButton loading={loading}>
+                  {notice?.availableFrom
+                    ? `Auf die Warteliste für Kurse ab ${formatDateBerlin(notice.availableFrom)}`
+                    : "Auf die Warteliste setzen"}
+                </SubmitButton>
               </form>
             )}
           </CardContent>

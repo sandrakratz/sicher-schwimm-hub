@@ -1,6 +1,6 @@
 // Server-only: öffentliche Kursangebote mit Terminen und freien Plätzen. Genutzt von der Kursseite
 // (courses-public.functions.ts) und von der Warteliste, die nur ohne buchbaren Platz greift.
-import { todayBerlinIso } from "@/lib/format";
+import { addDaysIso, todayBerlinIso } from "@/lib/format";
 import { meetsMinAge, withinMaxAge } from "@/lib/waitlist-age";
 import type { CourseProgram, CourseTerm } from "@/lib/courses-public.functions";
 
@@ -180,12 +180,13 @@ export async function loadPrograms(slug?: string): Promise<Array<CourseProgram>>
 /**
  * Termine eines Angebots, die das Kind jetzt direkt buchen kann: Angebot öffentlich und buchbar,
  * Termin nicht voll (laufende Wartelisten-Angebote zählen als belegt) und Alter zu Kursbeginn passend.
- * Gibt es solche Termine, ist die Warteliste nicht der richtige Weg.
+ * Gibt es solche Termine, darf das Kind nur noch für Kurse auf die Warteliste, die nach dem letzten
+ * freien Termin beginnen (availableFrom = Tag nach dessen Start), nicht als Reserve für volle Termine.
  */
 export async function bookableTermsFor(
   programId: string,
   childDob: string | null,
-): Promise<{ program: CourseProgram; terms: CourseTerm[] } | null> {
+): Promise<{ program: CourseProgram; terms: CourseTerm[]; availableFrom: string | null } | null> {
   const program = (await loadPrograms()).find((p) => p.id === programId);
   if (!program || !program.bookable) return null;
   const terms = program.terms.filter(
@@ -194,5 +195,11 @@ export async function bookableTermsFor(
       meetsMinAge(childDob, t.starts_on, program.min_age_years) &&
       withinMaxAge(childDob, t.starts_on, program.max_age_years),
   );
-  return terms.length ? { program, terms } : null;
+  if (!terms.length) return null;
+  const lastStart = terms
+    .map((t) => t.starts_on)
+    .filter((d): d is string => !!d)
+    .sort()
+    .at(-1);
+  return { program, terms, availableFrom: lastStart ? addDaysIso(lastStart, 1) : null };
 }
