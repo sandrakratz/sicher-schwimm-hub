@@ -74,7 +74,7 @@ const faqs = [
   },
   {
     q: "Was passiert, wenn mein Kind krank ist?",
-    a: "Kranke Kinder können nicht am Kurs teilnehmen, bitte melden Sie das Kind von der Stunde ab.",
+    a: "Kranke Kinder können nicht am Kurs teilnehmen. Bitte melden Sie Ihr Kind über den Knopf „Kind krank melden“ oben auf jeder Seite ab (am Handy „Krank melden“): E-Mail-Adresse der Buchung und Geburtsdatum des Kindes eingeben, Termin antippen, fertig. Ihr Gerät kann sich das merken, dann genügt beim nächsten Mal ein Klick. Ein Grund ist nicht nötig.",
   },
   {
     q: "Dürfen Eltern beim Unterricht zusehen?",

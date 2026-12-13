@@ -311,6 +311,18 @@ function Page() {
         Betrieb erforderlich und verlässt Ihr Gerät nicht (§ 25 Abs. 2 TDDDG). Tracking-, Werbe-
         oder Analysedienste Dritter werden nicht eingesetzt.
       </p>
+      <p>
+        <strong>Kind krank melden:</strong> Über den Knopf „Kind krank melden“ finden Sie die
+        laufenden Kurse Ihres Kindes mit der E-Mail-Adresse der Buchung und dem Geburtsdatum des
+        Kindes und können einzelne Termine abmelden (Art. 6 Abs. 1 lit. b DSGVO). Wenn Sie es
+        wünschen, merkt sich Ihr Browser im lokalen Speicher einen zufälligen Schlüssel je Buchung,
+        damit Sie die Termine beim nächsten Mal ohne erneute Eingabe sehen. Dieser Schlüssel
+        verlässt Ihr Gerät nur beim Aufruf dieser Seite und lässt sich dort jederzeit mit „Auf
+        diesem Gerät vergessen“ löschen (§ 25 Abs. 2 TDDDG). Zum Schutz vor dem Durchprobieren von
+        Geburtsdaten zählen wir erfolglose Suchen. Dafür speichern wir nur eine nicht umkehrbare
+        Prüfsumme (Hash) der eingegebenen E-Mail-Adresse und Ihrer IP-Adresse, keine Adresse im
+        Klartext, und löschen sie nach 24 Stunden (Art. 6 Abs. 1 lit. f DSGVO).
+      </p>
       <h3 id="messung" className="font-display text-xl font-bold text-primary-deep">
         Nutzungsmessung (nur mit Ihrer Einwilligung)
       </h3>
