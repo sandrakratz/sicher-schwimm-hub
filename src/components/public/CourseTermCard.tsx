@@ -61,6 +61,9 @@ export function CourseTermCard({
   bookLabel: string;
   onBook: () => void;
 }) {
+  const started = Boolean(t.starts_on && t.starts_on.slice(0, 10) < todayBerlinIso());
+  // Mindestzahl ist nur vor Kursbeginn eine Information; ein laufender Kurs findet statt
+  const minParticipants = started ? null : t.min_participants;
   return (
     <div className="rounded-xl border bg-card p-4 md:p-5 flex flex-col sm:flex-row sm:items-center gap-4">
       <div className="flex-1 space-y-1">
@@ -91,7 +94,7 @@ export function CourseTermCard({
             ? `Max. ${t.max_participants} Kinder pro Kurs`
             : "Plätze auf Anfrage"}
         </div>
-        {t.starts_on && t.starts_on.slice(0, 10) < todayBerlinIso() && (
+        {started && (
           <p className="pl-7 pt-1 text-sm font-medium text-primary-deep">
             Dieser Kurs läuft bereits. Bei späterem Einstieg reduziert sich der Kursbeitrag bei der
             Buchung automatisch um die schon stattgefundenen Termine.
@@ -105,12 +108,12 @@ export function CourseTermCard({
           </div>
         )}
         {t.time_notice && <div className={NOTICE}>{t.time_notice}</div>}
-        {(t.min_participants || t.lanes) && (
+        {(minParticipants || t.lanes) && (
           <div className="text-xs text-muted-foreground pl-7">
             {t.lanes ? `${t.lanes} ${t.lanes === 1 ? "Bahn" : "Bahnen"}` : ""}
-            {t.lanes && t.min_participants ? " · " : ""}
-            {t.min_participants
-              ? `Mindestens ${t.min_participants} Teilnehmende – sonst kann der Kurs vor Beginn abgesagt werden`
+            {t.lanes && minParticipants ? " · " : ""}
+            {minParticipants
+              ? `Der Kurs findet ab ${minParticipants} Anmeldungen statt. Kommt er nicht zustande, erstatten wir bereits gezahlte Gebühren vollständig.`
               : ""}
           </div>
         )}
