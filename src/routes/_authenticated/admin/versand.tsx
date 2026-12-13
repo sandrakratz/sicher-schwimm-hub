@@ -58,8 +58,8 @@ const KINDS = [
   {
     id: "abmelde",
     icon: AlarmClock,
-    label: "Abmelde-Link an Familien laufender Kurse",
-    hint: "einmalige Info-Mail, wie Eltern ihr Kind abmelden",
+    label: "Kind krank melden: Info an Familien laufender Kurse",
+    hint: "einmalige Info-Mail zum Knopf „Kind krank melden“",
   },
   {
     id: "push",
@@ -217,7 +217,7 @@ function OneClickMail({ kind }: { kind: "zahlung" | "abmelde" | "push" }) {
     abmelde: {
       text: "Jede Adresse bekommt diese Mail nur ein einziges Mal. Pro Klick werden bis zu 12 Familien bedient – bei Rest einfach erneut klicken.",
       busy: m.inviteAbsence,
-      label: "Abmelde-Link senden",
+      label: "Info-Mail senden",
       run: m.handleSendAbsenceInvites,
     },
     push: {

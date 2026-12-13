@@ -161,7 +161,7 @@ export const findAbsenceBookings = createServerFn({ method: "POST" })
 const INVITES_PER_RUN = 12;
 
 /**
- * Vorstand: einmalige Info-Mail mit dem Abmelde-Link an alle Familien mit laufenden Kursen
+ * Vorstand: einmalige Info-Mail „Kind krank melden“ (Knopf + persönlicher Abmelde-Link) an alle Familien mit laufenden Kursen
  * (bereits gestartet, noch nicht beendet). Eine Mail je Adresse, Geschwister zusammen.
  * Wer die Mail schon bekommen hat, wird übersprungen.
  */
@@ -206,7 +206,8 @@ export const sendAbsenceInvites = createServerFn({ method: "POST" })
     }
 
     // Wer die Info-Mail schon bekommen hat (gesendet oder bewusst unterdrückt)
-    const keyOf = (email: string) => `absence-invite-${email}`;
+    // Runde 2 (Dez. 2026, „Kind krank melden“): neuer Schlüssel, damit auch Familien der ersten Runde die neue Info bekommen.
+    const keyOf = (email: string) => `absence-invite-2-${email}`;
     const done = new Set<string>();
     const keys = Array.from(byEmail.keys()).map(keyOf);
     for (let i = 0; i < keys.length; i += 200) {
