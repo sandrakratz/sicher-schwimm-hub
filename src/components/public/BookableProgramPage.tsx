@@ -41,7 +41,7 @@ import { BlockedBookingDialog, BookingResultDialog } from "./BookingOutcomeDialo
 import { ChildBookingDialog } from "./ChildBookingDialog";
 import { CourseTermCard } from "./CourseTermCard";
 import { ProgramHighlights, programExtras } from "./program-highlights";
-import { MEMBER_DISCOUNT_NOTE, availableText, splitParagraphs } from "./course-page-helpers";
+import { MEMBER_DISCOUNT_NOTE, splitParagraphs } from "./course-page-helpers";
 
 function InfoItem({
   value,
@@ -109,17 +109,6 @@ function programFacts(program: CourseProgram): Fact[] {
       label: "Kursdauer",
       value: formatDuration(program.duration) ?? "",
     });
-  // Termine können unterschiedlich groß sein: dann Spanne statt nur der Zahl des ersten Termins
-  const sizes = program.terms.map((t) => t.max_participants).filter((n): n is number => !!n);
-  if (sizes.length) {
-    const lo = Math.min(...sizes);
-    const hi = Math.max(...sizes);
-    facts.push({
-      icon: Users,
-      label: "Gruppengröße",
-      value: lo === hi ? `max. ${hi} Kinder` : `max. ${lo}–${hi} Kinder je nach Termin`,
-    });
-  }
   return facts;
 }
 
@@ -140,13 +129,8 @@ export function BookableProgramPage({ program }: { program: CourseProgram }) {
   const availability = programAvailability({
     openTerms,
     hasTerms: program.terms.length > 0,
-    freeSlotsTotal: program.free_slots_total ?? null,
-    waitlistCount: program.waitlist_count ?? 0,
   });
 
-  const freeTotal =
-    program.free_slots_total ??
-    program.terms.reduce((s, t) => s + (t.is_full ? 0 : (t.free_slots ?? 0)), 0);
   const hasFree = openTerms > 0;
   // Bei freien Plätzen gilt die Warteliste nur für Kurse nach dem letzten freien Termin
   const lastFreeStart = program.terms
@@ -202,7 +186,7 @@ export function BookableProgramPage({ program }: { program: CourseProgram }) {
               <CheckCircle2 className="h-10 w-10 text-success shrink-0" />
               <div>
                 <p className="font-display text-xl md:text-2xl font-bold text-success">
-                  {availableText(freeTotal)}
+                  Freie Plätze verfügbar!
                 </p>
                 <p className="text-sm text-muted-foreground">
                   Wählen Sie unten einen passenden Termin und buchen Sie verbindlich.

@@ -28,7 +28,7 @@ export async function loadPrograms(slug?: string): Promise<Array<CourseProgram>>
   const { data: courses } = await supabaseAdmin
     .from("courses")
     .select(
-      "id,name,program_id,starts_on,ends_on,schedule,location,max_participants,price_member,price_non_member,is_public,status,archived_at,course_info,min_participants,lanes,start_tentative,tentative_note,time_notice,session_breaks",
+      "id,name,program_id,starts_on,ends_on,schedule,location,max_participants,price_member,price_non_member,is_public,status,archived_at,course_info,lanes,start_tentative,tentative_note,time_notice,session_breaks",
     )
     .in("program_id", programIds)
     .eq("is_public", true)
@@ -102,22 +102,6 @@ export async function loadPrograms(slug?: string): Promise<Array<CourseProgram>>
     }
   }
 
-  // Wartende Familien je Angebot (Warteliste)
-  const waitCounts = new Map<string, number>();
-  {
-    const { data: waiting } = await supabaseAdmin
-      .from("waitlist_entries")
-      .select("program_id,course_id,status")
-      .eq("status", "waiting");
-    const courseToProgram = new Map<string, string>();
-    for (const c of relevant) if (c.program_id) courseToProgram.set(c.id, c.program_id);
-    for (const w of waiting ?? []) {
-      const pid = w.program_id ?? (w.course_id ? courseToProgram.get(w.course_id) : null);
-      if (!pid) continue;
-      waitCounts.set(pid, (waitCounts.get(pid) ?? 0) + 1);
-    }
-  }
-
   return programs.map((p) => {
     const terms: Array<CourseTerm> = relevant
       .filter((c) => c.program_id === p.id)
@@ -131,16 +115,12 @@ export async function loadPrograms(slug?: string): Promise<Array<CourseProgram>>
           starts_on: c.starts_on,
           ends_on: c.ends_on,
           schedule: c.schedule,
-          min_participants: c.min_participants ?? null,
           lanes: c.lanes ?? null,
           start_tentative: !!c.start_tentative,
           tentative_note: c.tentative_note ?? null,
           time_notice: c.time_notice ?? null,
           dates: sessMap.get(c.id) ?? [],
           location: c.location ?? p.location,
-          max_participants: c.max_participants,
-          confirmed_count: confirmed,
-          free_slots: free,
           is_full: free != null && free <= 0,
           price_member: c.price_member ?? p.price_member,
           price_non_member: c.price_non_member ?? p.price_non_member,
@@ -169,10 +149,6 @@ export async function loadPrograms(slug?: string): Promise<Array<CourseProgram>>
       course_info: (p as any).course_info ?? null,
       terms,
       open_terms: terms.filter((t) => !t.is_full).length,
-      free_slots_total: terms.some((t) => t.free_slots != null)
-        ? terms.reduce((sum, t) => sum + (t.free_slots ?? 0), 0)
-        : null,
-      waitlist_count: waitCounts.get(p.id) ?? 0,
     };
   });
 }

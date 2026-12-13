@@ -136,8 +136,6 @@ function KursePage() {
               const status = programAvailability({
                 openTerms,
                 hasTerms,
-                freeSlotsTotal: c.free_slots_total ?? null,
-                waitlistCount: c.waitlist_count ?? 0,
               });
               const statusLabel = bookable ? status.label : "Geplant – noch nicht buchbar";
               const statusClass = bookable ? status.className : "bg-muted text-muted-foreground";

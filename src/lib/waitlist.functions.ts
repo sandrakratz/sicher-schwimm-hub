@@ -149,7 +149,6 @@ export const joinWaitlist = createServerFn({ method: "POST" })
                   startsOn: t.starts_on,
                   endsOn: t.ends_on,
                   schedule: t.schedule,
-                  freeSlots: t.free_slots,
                 })),
               },
             };
