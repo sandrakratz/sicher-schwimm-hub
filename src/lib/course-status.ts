@@ -43,26 +43,23 @@ export function termStatus(isFull: boolean): {
 }
 
 /**
- * Verfügbarkeit eines Kursangebots inkl. Warteliste – für Eltern verständlich formuliert.
- * Platzzahlen werden öffentlich bewusst nicht genannt.
+ * Verfügbarkeit eines Kursangebots – für Eltern verständlich formuliert.
+ * Platzzahlen und Wartelisten-Länge werden öffentlich bewusst nicht genannt.
  */
-export function programAvailability(input: {
-  openTerms: number;
-  hasTerms: boolean;
-  waitlistCount: number;
-}): { tone: CourseStatusTone; label: string; className: string; detail: string } {
-  const { openTerms, hasTerms, waitlistCount } = input;
-  const waitNote =
-    waitlistCount > 0
-      ? `${waitlistCount} Familie${waitlistCount > 1 ? "n" : ""} auf der Warteliste`
-      : "Noch niemand auf der Warteliste";
+export function programAvailability(input: { openTerms: number; hasTerms: boolean }): {
+  tone: CourseStatusTone;
+  label: string;
+  className: string;
+  detail: string;
+} {
+  const { openTerms, hasTerms } = input;
 
   if (openTerms > 0) {
     return {
       tone: "open",
       label: "Plätze frei",
       className: TONE_CLASS.open,
-      detail: `${openTerms} ${openTerms > 1 ? "buchbare Zeiträume" : "buchbarer Zeitraum"} · ${waitNote}`,
+      detail: `${openTerms} ${openTerms > 1 ? "buchbare Zeiträume" : "buchbarer Zeitraum"}`,
     };
   }
   if (hasTerms) {
@@ -70,13 +67,13 @@ export function programAvailability(input: {
       tone: "full",
       label: "Ausgebucht – Warteliste",
       className: TONE_CLASS.full,
-      detail: `Alle Termine belegt · ${waitNote}`,
+      detail: "Alle Termine belegt",
     };
   }
   return {
     tone: "waitlist",
     label: "Warteliste",
     className: TONE_CLASS.waitlist,
-    detail: `Termine in Planung · ${waitNote}`,
+    detail: "Termine in Planung",
   };
 }

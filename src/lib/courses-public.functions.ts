@@ -56,8 +56,6 @@ export interface CourseProgram {
   course_info: string | null;
   terms: Array<CourseTerm>;
   open_terms: number;
-  /** Anzahl wartender Familien auf der Warteliste dieses Angebots */
-  waitlist_count: number;
 }
 
 export const listCoursePrograms = createServerFn({ method: "GET" }).handler(async () => {

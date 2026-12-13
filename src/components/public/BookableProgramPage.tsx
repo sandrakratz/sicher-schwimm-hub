@@ -129,7 +129,6 @@ export function BookableProgramPage({ program }: { program: CourseProgram }) {
   const availability = programAvailability({
     openTerms,
     hasTerms: program.terms.length > 0,
-    waitlistCount: program.waitlist_count ?? 0,
   });
 
   const hasFree = openTerms > 0;
