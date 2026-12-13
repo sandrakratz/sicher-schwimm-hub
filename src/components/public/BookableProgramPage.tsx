@@ -40,6 +40,7 @@ import type { CourseProgram, CourseTerm } from "@/lib/courses-public.functions";
 import { BlockedBookingDialog, BookingResultDialog } from "./BookingOutcomeDialogs";
 import { ChildBookingDialog } from "./ChildBookingDialog";
 import { CourseTermCard } from "./CourseTermCard";
+import { ProgramHighlights, programExtras } from "./program-highlights";
 import { MEMBER_DISCOUNT_NOTE, availableText, splitParagraphs } from "./course-page-helpers";
 
 function InfoItem({
@@ -108,8 +109,17 @@ function programFacts(program: CourseProgram): Fact[] {
       label: "Kursdauer",
       value: formatDuration(program.duration) ?? "",
     });
-  const maxP = program.terms.find((t) => t.max_participants != null)?.max_participants;
-  if (maxP) facts.push({ icon: Users, label: "Gruppengröße", value: `max. ${maxP} Kinder` });
+  // Termine können unterschiedlich groß sein: dann Spanne statt nur der Zahl des ersten Termins
+  const sizes = program.terms.map((t) => t.max_participants).filter((n): n is number => !!n);
+  if (sizes.length) {
+    const lo = Math.min(...sizes);
+    const hi = Math.max(...sizes);
+    facts.push({
+      icon: Users,
+      label: "Gruppengröße",
+      value: lo === hi ? `max. ${hi} Kinder` : `max. ${lo}–${hi} Kinder je nach Termin`,
+    });
+  }
   return facts;
 }
 
@@ -146,6 +156,7 @@ export function BookableProgramPage({ program }: { program: CourseProgram }) {
     .at(-1);
   const laterWaitlistFrom = hasFree && lastFreeStart ? addDaysIso(lastFreeStart, 1) : null;
   const facts = programFacts(program);
+  const extras = programExtras(program.slug);
   const waitlistLink = () =>
     program.waitlist_open ? (
       <Button asChild variant="accent">
@@ -219,6 +230,8 @@ export function BookableProgramPage({ program }: { program: CourseProgram }) {
               )}
             </div>
           )}
+
+          {extras && <ProgramHighlights highlights={extras.highlights} />}
 
           {/* Buchbare Termine */}
           <Card id="termine" className="border-0 shadow-soft scroll-mt-24">
@@ -386,8 +399,15 @@ export function BookableProgramPage({ program }: { program: CourseProgram }) {
               title="Häufige Fragen"
               subtitle="Die wichtigsten Fragen kurz beantwortet."
             >
+              {extras?.faqs.map((f) => (
+                <div key={f.question} className="mb-3">
+                  <p className="font-semibold text-foreground">{f.question}</p>
+                  <p>{f.answer}</p>
+                </div>
+              ))}
               <p>
-                Antworten zu Buchung, Bezahlung, Absage und Warteliste finden Sie in unseren{" "}
+                {extras ? "Weitere Antworten" : "Antworten"} zu Buchung, Bezahlung, Absage und
+                Warteliste finden Sie in unseren{" "}
                 <Link to="/faq" className="text-primary underline font-semibold">
                   häufigen Fragen
                 </Link>
