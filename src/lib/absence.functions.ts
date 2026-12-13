@@ -66,6 +66,97 @@ export const getAbsenceInfo = createServerFn({ method: "POST" })
     };
   });
 
+/** Sperre gegen Durchprobieren: Fehlversuche je Stunde, je E-Mail-Adresse bzw. je Anschluss (IP). */
+export const LOOKUP_LIMITS = { perEmail: 5, perIp: 20, windowMinutes: 60 } as const;
+
+async function sha256Hex(text: string): Promise<string> {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/**
+ * Öffentlich: „Kind krank melden“ ohne Mail-Link. Findet laufende Buchungen über die E-Mail-Adresse der
+ * Buchung + Geburtsdatum des Kindes und gibt deren Abmelde-Schlüssel (push_token) zurück, die der Browser
+ * sich merkt. Fehlversuche werden gezählt (nur Hashes, 24 h), danach eine Stunde Sperre.
+ */
+export const findAbsenceBookings = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        email: z.string().trim().toLowerCase().email().max(255),
+        birthDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { getRequestHeader } = await import("@tanstack/react-start/server");
+    const db = supabaseAdmin as any;
+    const ip = getRequestHeader("cf-connecting-ip") ?? getRequestHeader("x-real-ip") ?? "unknown";
+    const emailKey = await sha256Hex(`email:${data.email}`);
+    const ipKey = await sha256Hex(`ip:${ip}`);
+    const since = new Date(Date.now() - LOOKUP_LIMITS.windowMinutes * 60_000).toISOString();
+
+    const count = async (key: string) => {
+      const { count: n } = await db
+        .from("absence_lookup_attempts")
+        .select("id", { count: "exact", head: true })
+        .eq("key_hash", key)
+        .gte("created_at", since);
+      return n ?? 0;
+    };
+    const [byEmail, byIp] = await Promise.all([count(emailKey), count(ipKey)]);
+    if (byEmail >= LOOKUP_LIMITS.perEmail || byIp >= LOOKUP_LIMITS.perIp) {
+      return { status: "locked" as const };
+    }
+
+    const { data: parts } = await db
+      .from("course_participants")
+      .select(
+        "id,participant_email,push_token,status,removed_at,courses!course_participants_course_id_fkey(ends_on,archived_at)",
+      )
+      .eq("date_of_birth", data.birthDate)
+      .eq("status", "confirmed")
+      .is("removed_at", null);
+    const today = todayBerlinIso();
+    const hits = (parts ?? []).filter(
+      (p: {
+        participant_email: string | null;
+        courses: { ends_on: string | null; archived_at: string | null } | null;
+      }) => {
+        const c = p.courses;
+        if (!c || c.archived_at || (c.ends_on && c.ends_on < today)) return false;
+        return (p.participant_email ?? "").trim().toLowerCase() === data.email;
+      },
+    );
+
+    if (hits.length === 0) {
+      await db
+        .from("absence_lookup_attempts")
+        .insert([{ key_hash: emailKey }, { key_hash: ipKey }]);
+      await db
+        .from("absence_lookup_attempts")
+        .delete()
+        .lt("created_at", new Date(Date.now() - 24 * 3_600_000).toISOString());
+      return { status: "not_found" as const };
+    }
+
+    const { newPushToken } = await import("@/lib/push.server");
+    const tokens: string[] = [];
+    for (const p of hits) {
+      let token = p.push_token as string | null;
+      if (!token) {
+        token = newPushToken();
+        await supabaseAdmin
+          .from("course_participants")
+          .update({ push_token: token })
+          .eq("id", p.id);
+      }
+      tokens.push(token);
+    }
+    return { status: "found" as const, tokens };
+  });
+
 /** Höchstzahl Familien je Klick (Abfragegrenze bei Cloudflare). Der Rest wird mit dem nächsten Klick gesendet. */
 const INVITES_PER_RUN = 12;
 
