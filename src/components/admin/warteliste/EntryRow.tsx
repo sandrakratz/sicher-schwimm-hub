@@ -413,6 +413,7 @@ export function EntryRow({
                   <option key={c.id} value={c.id}>
                     {c.fits ? "" : "(anderes Angebot) "}
                     {c.name}
+                    {c.starts_on ? ` · ab ${formatDateBerlin(c.starts_on)}` : ""}
                     {c.free != null ? (c.free > 0 ? ` (${c.free} frei)` : " (voll)") : ""}
                     {tooYoungFor(c) ? " – zu jung" : ""}
                   </option>
