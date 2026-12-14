@@ -1,6 +1,6 @@
 // @ts-expect-error bun:test liefert hier keine Typdeklarationen; Ausführung: bun test
 import { describe, expect, test } from "bun:test";
-import { suggestFollowups } from "./course-followup";
+import { followupOldestDay, hasLaterBooking, suggestFollowups } from "./course-followup";
 import type { CourseProgram, CourseTerm } from "./courses-public.functions";
 
 const TODAY = "2027-01-10";
@@ -157,5 +157,26 @@ describe("suggestFollowups", () => {
       ],
     });
     expect(out.map((s) => s.program.slug)).toEqual(["schwimmstarter"]);
+  });
+});
+
+describe("hasLaterBooking", () => {
+  const history = [
+    { id: "sep", starts_on: "2026-09-01" },
+    { id: "nov", starts_on: "2026-11-01" },
+  ];
+  test("späterer Kurs (auch schon laufend) zählt als selbst gebucht", () => {
+    expect(hasLaterBooking(history, "sep")).toBe(true);
+  });
+  test("der zuletzt besuchte Kurs hat keinen späteren", () => {
+    expect(hasLaterBooking(history, "nov")).toBe(false);
+  });
+});
+
+describe("followupOldestDay", () => {
+  test("zur Einführung bis zum Nachhol-Stichtag zurück, später nur 10 Tage", () => {
+    expect(followupOldestDay("2026-12-06")).toBe("2026-09-15");
+    expect(followupOldestDay("2027-03-01")).toBe("2026-09-15");
+    expect(followupOldestDay("2026-09-01")).toBe("2026-09-01");
   });
 });

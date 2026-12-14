@@ -1,18 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { addDaysIso as addDays, todayBerlinIso } from "@/lib/format";
-import {
-  FOLLOWUP_DAYS_AFTER,
-  FOLLOWUP_LAST_DAY,
-  FOLLOWUP_NOTICE_SINCE,
-} from "@/lib/course-followup";
+import { FOLLOWUP_DAYS_AFTER, FOLLOWUP_LAST_DAY, followupOldestDay } from "@/lib/course-followup";
 
 /**
  * Abschlussmail nach Kursende: Dank, passender Folgekurs (Link zu /folgekurs) und Bitte um eine
  * Google-Bewertung. Geht 3 Tage nach dem letzten Termin an jede bestätigte Buchung, einmal je Kind
- * und Kurs, und wird bis Tag 10 nachgeholt.
+ * und Kurs, und wird bis Tag 10 nachgeholt. Zur Einführung einmalig auch für Kurse, die seit
+ * FOLLOWUP_BACKLOG_SINCE geendet haben (verteilt auf mehrere Tage, ältere zuerst).
  * Nicht für: Kurse mit „keine Abschlussmail“ (courses.followup_mail_off), abgesagte Kurse (archiviert),
- * Adressen mit Widerspruch (marketing_optouts) oder auf der Sperrliste, Buchungen vor dem Hinweis im
- * Buchungsformular (FOLLOWUP_NOTICE_SINCE).
+ * Adressen mit Widerspruch (marketing_optouts) oder auf der Sperrliste.
  *
  * Höchstzahl Mails pro Aufruf wegen der Cloudflare-Grenze von ca. 50 Abfragen nach außen: fest ca. 11
  * (Kurse, Teilnehmer, Protokoll, Widerspruch, Sperrliste, Familie, Warteliste, Angebote), je Mail 2,
@@ -52,7 +48,7 @@ export const Route = createFileRoute("/api/public/hooks/course-followup")({
 
         const today = todayBerlinIso();
         const newest = addDays(today, -FOLLOWUP_DAYS_AFTER);
-        const oldest = addDays(today, -FOLLOWUP_LAST_DAY);
+        const oldest = followupOldestDay(addDays(today, -FOLLOWUP_LAST_DAY));
 
         // Letzter Kurstag = letzter Termin, sonst Kursende (wie beim Teilleistungsnachweis)
         const { data: courses, error } = await supabaseAdmin
@@ -71,7 +67,10 @@ export const Route = createFileRoute("/api/public/hooks/course-followup")({
           return last >= oldest && last <= newest;
         });
         if (!ended.length) return json({ success: true, courses: 0, queued: 0 });
+        // Ältere Kurse zuerst (wichtig beim einmaligen Nachholen)
+        ended.sort((a, b) => a.ends_on.localeCompare(b.ends_on));
         const courseById = new Map(ended.map((c) => [c.id, c]));
+        const courseOrder = new Map(ended.map((c, i) => [c.id, i]));
 
         const { data: participants } = await supabaseAdmin
           .from("course_participants")
@@ -81,11 +80,15 @@ export const Route = createFileRoute("/api/public/hooks/course-followup")({
           .in("course_id", [...courseById.keys()])
           .eq("status", "confirmed")
           .is("transferred_to_course_id", null)
-          .gte("created_at", FOLLOWUP_NOTICE_SINCE)
           .order("created_at", { ascending: true });
-        const eligible = (participants ?? []).filter((p) => p.participant_email && p.push_token);
+        const eligible = (participants ?? [])
+          .filter((p) => p.participant_email && p.push_token)
+          .sort(
+            (a, b) => (courseOrder.get(a.course_id) ?? 0) - (courseOrder.get(b.course_id) ?? 0),
+          );
 
-        // Schon gesendet? (eine Abfrage statt einer pro Person)
+        // Schon gesendet? Eine Abfrage über alle Mails dieser Art seit dem ältesten Kursende
+        // (beim Nachholen sind es zu viele Schlüssel für eine Liste in der Adresse).
         const keyOf = (id: string) => `course-followup-${id}`;
         const done = new Set<string>();
         const failedCount = new Map<string, number>();
@@ -94,10 +97,8 @@ export const Route = createFileRoute("/api/public/hooks/course-followup")({
             .from("email_send_log")
             .select("status,metadata")
             .eq("template_name", TEMPLATE)
-            .in(
-              "metadata->>idempotency_key",
-              eligible.map((p) => keyOf(p.id)),
-            );
+            .gte("created_at", oldest)
+            .limit(5000);
           for (const row of logRows ?? []) {
             const key = (row.metadata as { idempotency_key?: string } | null)?.idempotency_key;
             if (!key) continue;

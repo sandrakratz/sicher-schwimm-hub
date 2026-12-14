@@ -11,10 +11,28 @@ export const FOLLOWUP_DAYS_AFTER = 3;
 /** … und wird bis zu diesem Tag nachgeholt (z. B. wenn das Tageslimit erreicht war). */
 export const FOLLOWUP_LAST_DAY = 10;
 /**
- * Nur Buchungen ab diesem Tag: Seitdem weisen Buchungsformular und Bestätigung darauf hin, dass wir
- * nach Kursende Folgekurse per E-Mail empfehlen und man jederzeit widersprechen kann (§ 7 Abs. 3 UWG).
+ * Einführung: Kurse, deren letzter Termin ab diesem Tag lag, bekommen die Mail einmalig nachträglich
+ * (ca. 3 Monate vor dem Start, Vorstand 14.12.2026). Danach greift nur noch FOLLOWUP_LAST_DAY.
  */
-export const FOLLOWUP_NOTICE_SINCE = "2026-12-16";
+export const FOLLOWUP_BACKLOG_SINCE = "2026-09-15";
+
+/** Ältester letzter Kurstag, der heute noch angeschrieben wird. */
+export function followupOldestDay(tenDaysAgo: string): string {
+  return tenDaysAgo < FOLLOWUP_BACKLOG_SINCE ? tenDaysAgo : FOLLOWUP_BACKLOG_SINCE;
+}
+
+/**
+ * Hat das Kind nach dem beendeten Kurs schon selbst einen weiteren Kurs gebucht (auch einen, der
+ * schon läuft)? Dann enthält die Mail keinen Folgekurs-Vorschlag (Vorstand 14.12.2026).
+ */
+export function hasLaterBooking(
+  history: Array<{ id: string; starts_on: string }>,
+  participantId: string,
+): boolean {
+  const own = history.find((h) => h.id === participantId);
+  if (!own) return false;
+  return history.some((h) => h.id !== participantId && h.starts_on > own.starts_on);
+}
 
 /**
  * Hinweis bei jeder Buchung, Wartelisten-Eintragung und in der Buchungsbestätigung (§ 7 Abs. 3 Nr. 4 UWG:

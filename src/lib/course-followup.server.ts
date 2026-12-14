@@ -8,7 +8,7 @@ import {
   toBookingRow,
   type BookingRowRaw,
 } from "@/lib/follow-up-candidates";
-import { suggestFollowups, type FollowupSuggestion } from "@/lib/course-followup";
+import { hasLaterBooking, suggestFollowups, type FollowupSuggestion } from "@/lib/course-followup";
 import { todayBerlinIso } from "@/lib/format";
 
 export type FollowupSource = {
@@ -62,8 +62,9 @@ export async function followupsFor(
     const candidate = buildCandidates(mine, wait, today).find((c) =>
       c.history.some((h) => h.id === s.id),
     );
-    // buildCandidates lässt Kinder weg, die schon einen späteren Kurs gebucht haben
-    if (!candidate) {
+    // buildCandidates lässt Kinder weg, die einen künftigen Kurs gebucht haben; bei länger
+    // zurückliegenden Kursen zählt auch ein inzwischen laufender Kurs als „schon gebucht“.
+    if (!candidate || hasLaterBooking(candidate.history, s.id)) {
       out.set(s.id, { alreadyBooked: true, suggestions: [] });
       continue;
     }
