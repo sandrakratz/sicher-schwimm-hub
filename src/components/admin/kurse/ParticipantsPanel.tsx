@@ -297,6 +297,7 @@ export function ParticipantsPanel({
           .map((c) => ({
             id: c.id,
             name: c.name,
+            starts_on: c.starts_on,
             schedule: c.schedule,
             location: c.location,
             free:

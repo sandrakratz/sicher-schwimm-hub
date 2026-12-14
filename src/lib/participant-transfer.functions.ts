@@ -448,7 +448,7 @@ export const listTransferTargets = createServerFn({ method: "GET" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: courses } = await supabaseAdmin
       .from("courses")
-      .select("id,name,schedule,location,max_participants")
+      .select("id,name,starts_on,schedule,location,max_participants")
       .is("archived_at", null)
       .order("name");
     const { data: parts } = await supabaseAdmin
@@ -460,6 +460,7 @@ export const listTransferTargets = createServerFn({ method: "GET" })
     return (courses ?? []).map((c) => ({
       id: c.id,
       name: c.name,
+      starts_on: c.starts_on,
       schedule: c.schedule,
       location: c.location,
       free: c.max_participants != null ? c.max_participants - (cnt.get(c.id) ?? 0) : null,

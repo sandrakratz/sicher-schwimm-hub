@@ -7,6 +7,7 @@ import { useParticipantActions } from "@/components/admin/kurse/useParticipantAc
 export type TransferCourse = {
   id: string;
   name: string;
+  starts_on: string | null;
   schedule: string | null;
   location: string | null;
   free: number | null;
@@ -64,6 +65,7 @@ export function useFamilyBookings(
       ((open ?? []) as unknown as Course[]).map((c) => ({
         id: c.id,
         name: c.name,
+        starts_on: c.starts_on,
         schedule: c.schedule,
         location: c.location,
         free: c.max_participants != null ? c.max_participants - (count.get(c.id) ?? 0) : null,
