@@ -427,6 +427,20 @@ export function CourseDialog({
             />{" "}
             Öffentlich sichtbar
           </label>
+          <div>
+            <label className="flex items-center gap-2 text-sm">
+              <Checkbox
+                checked={!editing.followup_mail_off}
+                onCheckedChange={(v) => setEditing((p) => ({ ...p, followup_mail_off: !v }))}
+              />{" "}
+              Abschlussmail nach Kursende senden
+            </label>
+            <Hint>
+              3 Tage nach dem letzten Termin bekommen die Familien einen Dank, passende Folgekurse
+              zum direkten Buchen und die Bitte um eine Google-Bewertung. Haken entfernen, wenn bei
+              diesem Kurs keine Mail rausgehen soll.
+            </Hint>
+          </div>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>

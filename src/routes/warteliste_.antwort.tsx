@@ -14,6 +14,7 @@ import { getWaitlistOffer, respondWaitlistOffer } from "@/lib/waitlist.functions
 import { useContactDefaults } from "@/hooks/use-contact-defaults";
 import { Textarea } from "@/components/ui/textarea";
 import { StayChoice } from "./warteliste_.rueckfrage";
+import { FOLLOWUP_MAIL_NOTICE } from "@/lib/course-followup";
 
 export const Route = createFileRoute("/warteliste_/antwort")({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -391,6 +392,7 @@ function OfferResponsePage() {
             </Link>{" "}
             besteht.
           </p>
+          <p className="text-xs text-muted-foreground">{FOLLOWUP_MAIL_NOTICE}</p>
         </form>
       )}
     </Frame>

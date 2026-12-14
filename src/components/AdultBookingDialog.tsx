@@ -18,6 +18,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { PaymentSummary } from "@/components/PaymentSummary";
 import { useContactDefaults } from "@/hooks/use-contact-defaults";
 import { formatDateBerlin, formatPrice } from "@/lib/format";
+import { FOLLOWUP_MAIL_NOTICE } from "@/lib/course-followup";
 import {
   bookCourseTerm,
   type CourseProgram,
@@ -34,6 +35,21 @@ export type BookingSuccess = {
   memberCheck?: boolean;
 };
 
+/** Bekannte Angaben aus einer früheren Buchung (Seite /folgekurs); bei Erwachsenen: parent* = Teilnehmer. */
+export type BookingPrefill = {
+  parentFirstName?: string;
+  parentLastName?: string;
+  email?: string;
+  phone?: string;
+  street?: string;
+  zip?: string;
+  city?: string;
+  isMember?: boolean;
+  childFirstName?: string;
+  childLastName?: string;
+  childDob?: string;
+};
+
 /**
  * Verbindliche Buchung für Erwachsene, die für sich selbst buchen:
  * nur Kontaktdaten und Rechnungsadresse – keine Angaben zu Kindern, Geburtsdatum oder Gesundheit.
@@ -44,26 +60,31 @@ export function AdultBookingDialog({
   onClose,
   onSuccess,
   onBlocked,
+  initial,
+  origin,
 }: {
   program: CourseProgram;
   term: CourseTerm | null;
   onClose: () => void;
   onSuccess: (r: BookingSuccess) => void;
   onBlocked: () => void;
+  /** Vorausgefüllte Angaben (Folgekurs aus der Abschlussmail); Zustimmungen bleiben leer. */
+  initial?: BookingPrefill;
+  origin?: "folgekurs";
 }) {
   const { defaults, ready } = useContactDefaults();
   const ft = useFormTracking("kursbuchung_erwachsene");
   const [submitting, setSubmitting] = useState(false);
   const [form, setForm] = useState({
-    firstName: "",
-    lastName: "",
-    email: "",
-    phone: "",
-    street: "",
-    zip: "",
-    city: "",
+    firstName: initial?.parentFirstName ?? "",
+    lastName: initial?.parentLastName ?? "",
+    email: initial?.email ?? "",
+    phone: initial?.phone ?? "",
+    street: initial?.street ?? "",
+    zip: initial?.zip ?? "",
+    city: initial?.city ?? "",
     message: "",
-    isMember: false,
+    isMember: initial?.isMember ?? false,
     ageConfirmed: false,
     acceptTerms: false,
     gdprConsent: false,
@@ -125,6 +146,7 @@ export function AdultBookingDialog({
           ageConfirmed: true,
           acceptTerms: true,
           gdprConsent: true,
+          origin,
           website: form.website,
         },
       })) as
@@ -344,6 +366,7 @@ export function AdultBookingDialog({
               gelesen. *
             </Label>
           </div>
+          <p className="text-xs text-muted-foreground">{FOLLOWUP_MAIL_NOTICE}</p>
 
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose} disabled={submitting}>

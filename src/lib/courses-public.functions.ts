@@ -116,6 +116,9 @@ async function closeOwnWaitlistEntries(opts: {
   }
 }
 
+/** Herkunft der Buchung: normales Formular (leer) oder Seite /folgekurs aus der Abschlussmail. */
+const bookingOrigin = z.literal("folgekurs").optional();
+
 const bookingSchema = z
   .object({
     courseId: z.string().uuid(),
@@ -139,6 +142,7 @@ const bookingSchema = z
     isMember: z.boolean().default(false),
     acceptTerms: z.literal(true),
     gdprConsent: z.literal(true),
+    origin: bookingOrigin,
     website: z.string().max(0).optional(), // Honeypot
   })
   .refine((d) => !d.healthInfo || d.healthConsent === true, {
@@ -163,10 +167,16 @@ const adultBookingSchema = z.object({
   ageConfirmed: z.literal(true),
   acceptTerms: z.literal(true),
   gdprConsent: z.literal(true),
+  origin: bookingOrigin,
   website: z.string().max(0).optional(),
 });
 
 const bookingInputSchema = z.union([adultBookingSchema, bookingSchema]);
+
+/** Vermerk in Anfrage und interner Mail, woher die Buchung kommt. */
+function originLabel(origin: z.infer<typeof bookingOrigin>): string {
+  return origin === "folgekurs" ? "Folgekurs-Buchung aus der Abschlussmail" : "Online-Buchung";
+}
 
 /** Beide Formulare auf eine gemeinsame Form bringen (Erwachsene: Teilnehmer = zahlende Person, ohne Geburtsdatum). */
 function normalizeBookingInput(input: z.infer<typeof bookingInputSchema>) {
@@ -187,6 +197,7 @@ function normalizeBookingInput(input: z.infer<typeof bookingInputSchema>) {
       healthConsent: undefined as boolean | undefined,
       message: input.message ?? "",
       isMember: input.isMember,
+      origin: input.origin,
       website: input.website,
     };
   }
@@ -205,6 +216,7 @@ function normalizeBookingInput(input: z.infer<typeof bookingInputSchema>) {
     healthConsent: input.healthConsent as boolean | undefined,
     message: input.message ?? "",
     isMember: input.isMember,
+    origin: input.origin,
     website: input.website,
   };
 }
@@ -490,7 +502,7 @@ export const bookCourseTerm = createServerFn({ method: "POST" })
           contact_permission: true,
           status: isFull ? "waiting_list" : "accepted",
           assigned_course_id: isFull ? null : course.id,
-          admin_notes: `Online-Buchung über die Webseite${isFull ? " (Kurs ausgebucht → Warteliste)" : ""}${healthConsentNote(data.healthInfo)}`,
+          admin_notes: `${originLabel(data.origin)} über die Webseite${isFull ? " (Kurs ausgebucht → Warteliste)" : ""}${healthConsentNote(data.healthInfo)}`,
         })
         .select("id")
         .maybeSingle();
@@ -605,7 +617,7 @@ export const bookCourseTerm = createServerFn({ method: "POST" })
           health_consent: data.healthInfo ? true : undefined,
           terms_accepted: true,
           privacy_accepted: true,
-          message: `Online-Buchung (${isFull ? "Warteliste" : "verbindlich gebucht"})${pendingCheck ? " – MITGLIEDSCHAFT PRÜFEN (Normalpreis, keine Zahlungsmail bis zur Prüfung, siehe Offene Zahlungen)" : ""}${data.message ? ` – ${data.message}` : ""}`,
+          message: `${originLabel(data.origin)} (${isFull ? "Warteliste" : "verbindlich gebucht"})${pendingCheck ? " – MITGLIEDSCHAFT PRÜFEN (Normalpreis, keine Zahlungsmail bis zur Prüfung, siehe Offene Zahlungen)" : ""}${data.message ? ` – ${data.message}` : ""}`,
           submitted_at: new Date().toISOString(),
           created_at: new Date().toISOString(),
           program_name: program?.name ?? course.name,

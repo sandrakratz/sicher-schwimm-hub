@@ -157,6 +157,8 @@ export type Course = {
   start_tentative?: boolean;
   tentative_note?: string | null;
   time_notice?: string | null;
+  /** true = keine Abschlussmail (Folgekurs-Empfehlung) nach Kursende */
+  followup_mail_off?: boolean;
 };
 
 export function Hint({ children }: { children: React.ReactNode }) {

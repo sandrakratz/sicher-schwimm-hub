@@ -32,6 +32,8 @@ export const ORG = {
   /** Bescheid des Finanzamts über die satzungsmäßigen Voraussetzungen (§ 60a AO) – für Bescheinigungen */
   taxOffice: "Finanzamt Siegburg",
   taxNoticeDate: "2026-06-24",
+  /** Link „Rezension schreiben“ aus unserem Google-Unternehmensprofil */
+  googleReviewUrl: "https://g.page/r/CeylGknJtcXFECE/review",
 };
 
 /** Offizielle Social-Media-Kanäle – zentrale Quelle für Footer, Kontakt und JSON-LD. */

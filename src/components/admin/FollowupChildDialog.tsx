@@ -27,7 +27,7 @@ import { getFamilyOverview } from "@/lib/family.functions";
 import { placeFollowupChild } from "@/lib/followup-booking.functions";
 import { formatDateBerlin } from "@/lib/format";
 import { beltLabel } from "@/lib/belt";
-import { LEVEL_LABEL, type Candidate, type Group } from "@/lib/follow-up-candidates";
+import { LEVEL_LABEL, NEXT_PROGRAM, type Candidate } from "@/lib/follow-up-candidates";
 import { NativeSelect } from "@/components/ui/native-select";
 
 export type CourseOption = {
@@ -40,13 +40,7 @@ export type CourseOption = {
 };
 
 /** Welche Kurse zur Gruppe passen (Kursname), damit sie in der Auswahl oben stehen. */
-const FITS: Record<Group, RegExp> = {
-  wasserzeit: /schwimmstarter/i,
-  schwimmstarter: /seepferdchen/i,
-  seepferdchen: /seepferdchen/i,
-  bronze: /bronze|aufbau/i,
-  aufbau: /aufbau|bronze|silber|gold/i,
-};
+const FITS = NEXT_PROGRAM;
 
 type Pending = { mode: "offer" | "book"; course: CourseOption };
 

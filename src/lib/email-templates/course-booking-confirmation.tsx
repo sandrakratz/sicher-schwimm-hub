@@ -14,6 +14,7 @@ import {
 } from "@react-email/components";
 import type { TemplateEntry } from "./registry";
 import { buildConfirmationDoc } from "@/lib/course-confirmation";
+import { FOLLOWUP_MAIL_NOTICE } from "@/lib/course-followup";
 import { PushHint } from "./push-hint";
 import { AbsenceLink, CancellationInfo, SessionList, type MailSession } from "./course-blocks";
 
@@ -374,6 +375,7 @@ const Email = (p: Props) => {
               Zum Widerrufsformular
             </Link>
           </Text>
+          <Text style={{ ...row, fontSize: "12px", color: "#475569" }}>{FOLLOWUP_MAIL_NOTICE}</Text>
         </Container>
       </Body>
     </Html>

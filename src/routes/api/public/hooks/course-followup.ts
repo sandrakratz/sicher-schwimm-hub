@@ -1,0 +1,201 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { addDaysIso as addDays, todayBerlinIso } from "@/lib/format";
+import {
+  FOLLOWUP_DAYS_AFTER,
+  FOLLOWUP_LAST_DAY,
+  FOLLOWUP_NOTICE_SINCE,
+} from "@/lib/course-followup";
+
+/**
+ * Abschlussmail nach Kursende: Dank, passender Folgekurs (Link zu /folgekurs) und Bitte um eine
+ * Google-Bewertung. Geht 3 Tage nach dem letzten Termin an jede bestätigte Buchung, einmal je Kind
+ * und Kurs, und wird bis Tag 10 nachgeholt.
+ * Nicht für: Kurse mit „keine Abschlussmail“ (courses.followup_mail_off), abgesagte Kurse (archiviert),
+ * Adressen mit Widerspruch (marketing_optouts) oder auf der Sperrliste, Buchungen vor dem Hinweis im
+ * Buchungsformular (FOLLOWUP_NOTICE_SINCE).
+ *
+ * Höchstzahl Mails pro Aufruf wegen der Cloudflare-Grenze von ca. 50 Abfragen nach außen: fest ca. 11
+ * (Kurse, Teilnehmer, Protokoll, Widerspruch, Sperrliste, Familie, Warteliste, Angebote), je Mail 2,
+ * am Ende 1. Der Rest folgt im nächsten Aufruf (Dedupe über das Sendeprotokoll).
+ */
+const MAX_MAILS_PER_RUN = 15;
+const MAX_FAILED_ATTEMPTS = 10;
+const SITE = "https://sicher-schwimmen.com";
+const TEMPLATE = "course-followup";
+
+type CourseRow = {
+  id: string;
+  name: string;
+  ends_on: string;
+  program_id: string | null;
+  course_programs: { min_age_years: number | null } | null;
+  course_sessions: Array<{ session_date: string }> | null;
+};
+
+export const Route = createFileRoute("/api/public/hooks/course-followup")({
+  server: {
+    handlers: {
+      POST: async ({ request }) => {
+        const { cronUnauthorized, isCronAuthorized } = await import("@/lib/cron-auth.server");
+        if (!isCronAuthorized(request)) return cronUnauthorized();
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const { queueTemplateEmail, checkDailyLimitWarning } =
+          await import("@/lib/email-send.server");
+        const { followupsFor } = await import("@/lib/course-followup.server");
+        const { ORG } = await import("@/lib/billing-config");
+
+        const json = (body: unknown, status = 200) =>
+          new Response(JSON.stringify(body), {
+            status,
+            headers: { "Content-Type": "application/json" },
+          });
+
+        const today = todayBerlinIso();
+        const newest = addDays(today, -FOLLOWUP_DAYS_AFTER);
+        const oldest = addDays(today, -FOLLOWUP_LAST_DAY);
+
+        // Letzter Kurstag = letzter Termin, sonst Kursende (wie beim Teilleistungsnachweis)
+        const { data: courses, error } = await supabaseAdmin
+          .from("courses")
+          .select(
+            "id,name,ends_on,program_id,course_programs(min_age_years),course_sessions(session_date)",
+          )
+          .gte("ends_on", oldest)
+          .lte("ends_on", addDays(today, 60))
+          .is("archived_at", null)
+          .eq("followup_mail_off" as never, false as never);
+        if (error) return json({ error: error.message }, 500);
+        const ended = ((courses ?? []) as unknown as CourseRow[]).filter((c) => {
+          const dates = (c.course_sessions ?? []).map((s) => s.session_date).sort();
+          const last = dates.length ? dates[dates.length - 1] : c.ends_on;
+          return last >= oldest && last <= newest;
+        });
+        if (!ended.length) return json({ success: true, courses: 0, queued: 0 });
+        const courseById = new Map(ended.map((c) => [c.id, c]));
+
+        const { data: participants } = await supabaseAdmin
+          .from("course_participants")
+          .select(
+            "id,course_id,participant_name,date_of_birth,participant_email,is_member,push_token,created_at,course_requests(parent_name)",
+          )
+          .in("course_id", [...courseById.keys()])
+          .eq("status", "confirmed")
+          .is("transferred_to_course_id", null)
+          .gte("created_at", FOLLOWUP_NOTICE_SINCE)
+          .order("created_at", { ascending: true });
+        const eligible = (participants ?? []).filter((p) => p.participant_email && p.push_token);
+
+        // Schon gesendet? (eine Abfrage statt einer pro Person)
+        const keyOf = (id: string) => `course-followup-${id}`;
+        const done = new Set<string>();
+        const failedCount = new Map<string, number>();
+        if (eligible.length) {
+          const { data: logRows } = await supabaseAdmin
+            .from("email_send_log")
+            .select("status,metadata")
+            .eq("template_name", TEMPLATE)
+            .in(
+              "metadata->>idempotency_key",
+              eligible.map((p) => keyOf(p.id)),
+            );
+          for (const row of logRows ?? []) {
+            const key = (row.metadata as { idempotency_key?: string } | null)?.idempotency_key;
+            if (!key) continue;
+            if (row.status === "failed") failedCount.set(key, (failedCount.get(key) ?? 0) + 1);
+            else done.add(key);
+          }
+        }
+        let open = eligible.filter(
+          (p) =>
+            !done.has(keyOf(p.id)) && (failedCount.get(keyOf(p.id)) ?? 0) < MAX_FAILED_ATTEMPTS,
+        );
+
+        // Widerspruch gegen Kursempfehlungen und Sperrliste (Rückläufer, Abmeldung)
+        const emails = [...new Set(open.map((p) => p.participant_email!.trim().toLowerCase()))];
+        const blocked = new Set<string>();
+        if (emails.length) {
+          const [{ data: optouts }, { data: suppressed }] = await Promise.all([
+            (supabaseAdmin as any).from("marketing_optouts").select("email").in("email", emails),
+            supabaseAdmin.from("suppressed_emails").select("email").in("email", emails),
+          ]);
+          for (const r of [...(optouts ?? []), ...(suppressed ?? [])])
+            blocked.add(String(r.email).toLowerCase());
+        }
+        open = open.filter((p) => !blocked.has(p.participant_email!.trim().toLowerCase()));
+        const batch = open.slice(0, MAX_MAILS_PER_RUN);
+
+        const followups = await followupsFor(
+          batch.map((p) => {
+            const c = courseById.get(p.course_id);
+            return {
+              id: p.id,
+              date_of_birth: p.date_of_birth,
+              participant_email: p.participant_email,
+              programId: c?.program_id ?? null,
+              programAdult: (c?.course_programs?.min_age_years ?? 0) >= 18,
+            };
+          }),
+          today,
+        );
+
+        let queued = 0;
+        let failed = 0;
+        let providerDown = false;
+        for (const p of batch) {
+          if (providerDown) break;
+          const c = courseById.get(p.course_id);
+          const f = followups.get(p.id) ?? { alreadyBooked: false, suggestions: [] };
+          const adult = (c?.course_programs?.min_age_years ?? 0) >= 18;
+          const offerUrl = `${SITE}/folgekurs?token=${p.push_token}`;
+          const result = await queueTemplateEmail({
+            templateName: TEMPLATE,
+            recipientEmail: p.participant_email,
+            idempotencyKey: keyOf(p.id),
+            metadata: { participant_id: p.id, course_id: p.course_id },
+            knownSuppressed: blocked,
+            skipLimitWarning: true,
+            templateData: {
+              parent_name:
+                ((p as any).course_requests?.parent_name as string | null) ??
+                (adult ? p.participant_name : null),
+              child_name: p.participant_name,
+              course_name: c?.name ?? null,
+              adult,
+              is_member: p.is_member === true,
+              already_booked: f.alreadyBooked,
+              suggestions: f.suggestions.map((s) => ({
+                program_name: s.program.name,
+                waitlist: s.waitlist,
+                terms: s.terms.map((t) => ({
+                  starts_on: t.starts_on,
+                  schedule: t.schedule,
+                  location: t.location,
+                })),
+              })),
+              offer_url: f.suggestions.length ? offerUrl : undefined,
+              review_url: ORG.googleReviewUrl,
+              optout_url: `${offerUrl}&abbestellen=1`,
+              site_base_url: SITE,
+            },
+          });
+          if (result.queued) queued += 1;
+          else if (result.reason === "send_failed") {
+            failed += 1;
+            if (result.retryable) providerDown = true;
+          }
+        }
+        if (queued > 0) await checkDailyLimitWarning();
+
+        return json({
+          success: true,
+          courses: ended.length,
+          candidates: eligible.length,
+          queued,
+          failed,
+          remaining: open.length - queued,
+          ...(providerDown ? { providerDown: true } : {}),
+        });
+      },
+    },
+  },
+});
