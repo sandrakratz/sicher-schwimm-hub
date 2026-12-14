@@ -37,6 +37,27 @@ function Frame({ children }: { children: React.ReactNode }) {
   );
 }
 
+function GoogleCard() {
+  return (
+    <Card className="mt-8">
+      <CardContent className="space-y-3 pt-6">
+        <h2 className="font-display text-xl font-bold text-primary-deep">
+          Helfen Sie auch anderen Familien
+        </h2>
+        <p>
+          Eine Bewertung bei Google hilft Familien in Hennef und Umgebung, einen Schwimmkurs zu
+          finden. Das dauert nur eine Minute.
+        </p>
+        <Button variant="accent" asChild>
+          <a href={ORG.googleReviewUrl} target="_blank" rel="noopener noreferrer">
+            Bei Google bewerten
+          </a>
+        </Button>
+      </CardContent>
+    </Card>
+  );
+}
+
 function FeedbackPage() {
   const { token } = useSearch({ from: "/rueckmeldung" });
   const { data, isLoading } = useQuery({
@@ -96,25 +117,35 @@ function FeedbackPage() {
         <h1 className="font-display text-3xl font-bold text-primary-deep">
           Vielen Dank für Ihre Rückmeldung!
         </h1>
-        <p className="mt-3 text-muted-foreground">
-          Wir lesen jede Rückmeldung und nehmen sie in unsere Besprechungen mit.
-        </p>
-        <Card className="mt-8">
-          <CardContent className="space-y-3 pt-6">
-            <h2 className="font-display text-xl font-bold text-primary-deep">
-              Helfen Sie auch anderen Familien
-            </h2>
-            <p>
-              Eine Bewertung bei Google hilft Familien in Hennef und Umgebung, einen Schwimmkurs zu
-              finden. Das dauert nur eine Minute.
+        {rating <= 3 ? (
+          <>
+            <p className="mt-3 text-muted-foreground">
+              Danke für Ihre ehrliche Rückmeldung. Wir nehmen sie ernst und besprechen sie im
+              Vorstand. Wenn Sie möchten, dass wir uns bei Ihnen melden, schreiben Sie uns gern an{" "}
+              {ORG.email}.
             </p>
-            <Button variant="accent" asChild>
-              <a href={ORG.googleReviewUrl} target="_blank" rel="noopener noreferrer">
-                Bei Google bewerten
+            {/* Google-Bitte geht an alle (keine Auswahl nach Sternen), hier nur als kleine Zeile. */}
+            <p className="mt-6 text-sm text-muted-foreground">
+              Sie können uns auch{" "}
+              <a
+                href={ORG.googleReviewUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline"
+              >
+                bei Google bewerten
               </a>
-            </Button>
-          </CardContent>
-        </Card>
+              .
+            </p>
+          </>
+        ) : (
+          <>
+            <p className="mt-3 text-muted-foreground">
+              Wir lesen jede Rückmeldung und nehmen sie in unsere Besprechungen mit.
+            </p>
+            <GoogleCard />
+          </>
+        )}
         <p className="mt-8 text-sm">
           Wie geht es weiter?{" "}
           <Link
