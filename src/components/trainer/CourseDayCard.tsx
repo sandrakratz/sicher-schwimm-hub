@@ -59,6 +59,7 @@ export function CourseDayCard({
     Array<{
       id: string;
       name: string;
+      starts_on: string | null;
       schedule: string | null;
       location: string | null;
       free: number | null;

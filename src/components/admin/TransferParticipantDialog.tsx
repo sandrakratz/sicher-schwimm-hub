@@ -32,6 +32,7 @@ import { formatDateBerlin, formatEuro } from "@/lib/format";
 type CourseOpt = {
   id: string;
   name: string;
+  starts_on?: string | null;
   schedule?: string | null;
   location?: string | null;
   free?: number | null;
@@ -216,6 +217,7 @@ export function TransferParticipantDialog({
                     <SelectItem key={c.id} value={c.id} disabled={c.free != null && c.free <= 0}>
                       {c.name}
                       {c.schedule ? ` · ${c.schedule}` : ""}
+                      {c.starts_on ? ` · ab ${formatDateBerlin(c.starts_on)}` : ""}
                       {c.free != null ? ` · ${c.free > 0 ? `${c.free} frei` : "voll"}` : ""}
                     </SelectItem>
                   ))}
