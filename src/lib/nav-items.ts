@@ -56,6 +56,7 @@ export type AppNavItem = {
     | "/admin/zustaendigkeiten"
     | "/admin/archiv"
     | "/admin/folgekurse"
+    | "/admin/rueckmeldungen"
     | "/admin/uebungsleitergelder"
     | "/admin/news"
     | "/admin/dokumente"
@@ -155,6 +156,7 @@ export const adminSections: {
     tabs: [
       { to: "/admin/kurse", label: "Kurse & Teilnehmer" },
       { to: "/admin/folgekurse", label: "Folgekurse" },
+      { to: "/admin/rueckmeldungen", label: "Rückmeldungen" },
       { to: "/admin/kursplanung", label: "Kursplanung" },
       { to: "/admin/erwachsenenkurs", label: "Erwachsenenkurs" },
       { to: "/admin/familienschwimmen", label: "Mitgliederschwimmen" },

@@ -27,6 +27,7 @@ import { Route as MitgliedsordnungRouteImport } from './routes/mitgliedsordnung'
 import { Route as MitteilungenRouteImport } from './routes/mitteilungen'
 import { Route as NewsRouteImport } from './routes/news'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as RueckmeldungRouteImport } from './routes/rueckmeldung'
 import { Route as SatzungRouteImport } from './routes/satzung'
 import { Route as SicherheitRouteImport } from './routes/sicherheit'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
@@ -69,6 +70,7 @@ import { Route as AuthenticatedAdminMitgliedschaftenRouteImport } from './routes
 import { Route as AuthenticatedAdminNachrichtenRouteImport } from './routes/_authenticated/admin/nachrichten'
 import { Route as AuthenticatedAdminNewsRouteImport } from './routes/_authenticated/admin/news'
 import { Route as AuthenticatedAdminQualifikationenRouteImport } from './routes/_authenticated/admin/qualifikationen'
+import { Route as AuthenticatedAdminRueckmeldungenRouteImport } from './routes/_authenticated/admin/rueckmeldungen'
 import { Route as AuthenticatedAdminSperrlisteRouteImport } from './routes/_authenticated/admin/sperrliste'
 import { Route as AuthenticatedAdminStatistikRouteImport } from './routes/_authenticated/admin/statistik'
 import { Route as AuthenticatedAdminSucheRouteImport } from './routes/_authenticated/admin/suche'
@@ -206,6 +208,11 @@ const NewsRoute = NewsRouteImport.update({
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RueckmeldungRoute = RueckmeldungRouteImport.update({
+  id: '/rueckmeldung',
+  path: '/rueckmeldung',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SatzungRoute = SatzungRouteImport.update({
@@ -437,6 +444,12 @@ const AuthenticatedAdminQualifikationenRoute =
   AuthenticatedAdminQualifikationenRouteImport.update({
     id: '/qualifikationen',
     path: '/qualifikationen',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
+  } as any)
+const AuthenticatedAdminRueckmeldungenRoute =
+  AuthenticatedAdminRueckmeldungenRouteImport.update({
+    id: '/rueckmeldungen',
+    path: '/rueckmeldungen',
     getParentRoute: () => AuthenticatedAdminRouteRoute,
   } as any)
 const AuthenticatedAdminSperrlisteRoute =
@@ -744,6 +757,7 @@ export interface FileRoutesByFullPath {
   '/mitteilungen': typeof MitteilungenRoute
   '/news': typeof NewsRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/rueckmeldung': typeof RueckmeldungRoute
   '/satzung': typeof SatzungRoute
   '/sicherheit': typeof SicherheitRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -785,6 +799,7 @@ export interface FileRoutesByFullPath {
   '/admin/nachrichten': typeof AuthenticatedAdminNachrichtenRoute
   '/admin/news': typeof AuthenticatedAdminNewsRoute
   '/admin/qualifikationen': typeof AuthenticatedAdminQualifikationenRoute
+  '/admin/rueckmeldungen': typeof AuthenticatedAdminRueckmeldungenRoute
   '/admin/sperrliste': typeof AuthenticatedAdminSperrlisteRoute
   '/admin/statistik': typeof AuthenticatedAdminStatistikRoute
   '/admin/suche': typeof AuthenticatedAdminSucheRoute
@@ -854,6 +869,7 @@ export interface FileRoutesByTo {
   '/mitteilungen': typeof MitteilungenRoute
   '/news': typeof NewsRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/rueckmeldung': typeof RueckmeldungRoute
   '/satzung': typeof SatzungRoute
   '/sicherheit': typeof SicherheitRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -894,6 +910,7 @@ export interface FileRoutesByTo {
   '/admin/nachrichten': typeof AuthenticatedAdminNachrichtenRoute
   '/admin/news': typeof AuthenticatedAdminNewsRoute
   '/admin/qualifikationen': typeof AuthenticatedAdminQualifikationenRoute
+  '/admin/rueckmeldungen': typeof AuthenticatedAdminRueckmeldungenRoute
   '/admin/sperrliste': typeof AuthenticatedAdminSperrlisteRoute
   '/admin/statistik': typeof AuthenticatedAdminStatistikRoute
   '/admin/suche': typeof AuthenticatedAdminSucheRoute
@@ -965,6 +982,7 @@ export interface FileRoutesById {
   '/mitteilungen': typeof MitteilungenRoute
   '/news': typeof NewsRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/rueckmeldung': typeof RueckmeldungRoute
   '/satzung': typeof SatzungRoute
   '/sicherheit': typeof SicherheitRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -1006,6 +1024,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/nachrichten': typeof AuthenticatedAdminNachrichtenRoute
   '/_authenticated/admin/news': typeof AuthenticatedAdminNewsRoute
   '/_authenticated/admin/qualifikationen': typeof AuthenticatedAdminQualifikationenRoute
+  '/_authenticated/admin/rueckmeldungen': typeof AuthenticatedAdminRueckmeldungenRoute
   '/_authenticated/admin/sperrliste': typeof AuthenticatedAdminSperrlisteRoute
   '/_authenticated/admin/statistik': typeof AuthenticatedAdminStatistikRoute
   '/_authenticated/admin/suche': typeof AuthenticatedAdminSucheRoute
@@ -1077,6 +1096,7 @@ export interface FileRouteTypes {
     | '/mitteilungen'
     | '/news'
     | '/reset-password'
+    | '/rueckmeldung'
     | '/satzung'
     | '/sicherheit'
     | '/sitemap.xml'
@@ -1118,6 +1138,7 @@ export interface FileRouteTypes {
     | '/admin/nachrichten'
     | '/admin/news'
     | '/admin/qualifikationen'
+    | '/admin/rueckmeldungen'
     | '/admin/sperrliste'
     | '/admin/statistik'
     | '/admin/suche'
@@ -1187,6 +1208,7 @@ export interface FileRouteTypes {
     | '/mitteilungen'
     | '/news'
     | '/reset-password'
+    | '/rueckmeldung'
     | '/satzung'
     | '/sicherheit'
     | '/sitemap.xml'
@@ -1227,6 +1249,7 @@ export interface FileRouteTypes {
     | '/admin/nachrichten'
     | '/admin/news'
     | '/admin/qualifikationen'
+    | '/admin/rueckmeldungen'
     | '/admin/sperrliste'
     | '/admin/statistik'
     | '/admin/suche'
@@ -1297,6 +1320,7 @@ export interface FileRouteTypes {
     | '/mitteilungen'
     | '/news'
     | '/reset-password'
+    | '/rueckmeldung'
     | '/satzung'
     | '/sicherheit'
     | '/sitemap.xml'
@@ -1338,6 +1362,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/nachrichten'
     | '/_authenticated/admin/news'
     | '/_authenticated/admin/qualifikationen'
+    | '/_authenticated/admin/rueckmeldungen'
     | '/_authenticated/admin/sperrliste'
     | '/_authenticated/admin/statistik'
     | '/_authenticated/admin/suche'
@@ -1409,6 +1434,7 @@ export interface RootRouteChildren {
   MitteilungenRoute: typeof MitteilungenRoute
   NewsRoute: typeof NewsRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  RueckmeldungRoute: typeof RueckmeldungRoute
   SatzungRoute: typeof SatzungRoute
   SicherheitRoute: typeof SicherheitRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
@@ -1572,6 +1598,13 @@ declare module '@tanstack/react-router' {
       path: '/reset-password'
       fullPath: '/reset-password'
       preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/rueckmeldung': {
+      id: '/rueckmeldung'
+      path: '/rueckmeldung'
+      fullPath: '/rueckmeldung'
+      preLoaderRoute: typeof RueckmeldungRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/satzung': {
@@ -1866,6 +1899,13 @@ declare module '@tanstack/react-router' {
       path: '/qualifikationen'
       fullPath: '/admin/qualifikationen'
       preLoaderRoute: typeof AuthenticatedAdminQualifikationenRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
+    }
+    '/_authenticated/admin/rueckmeldungen': {
+      id: '/_authenticated/admin/rueckmeldungen'
+      path: '/rueckmeldungen'
+      fullPath: '/admin/rueckmeldungen'
+      preLoaderRoute: typeof AuthenticatedAdminRueckmeldungenRouteImport
       parentRoute: typeof AuthenticatedAdminRouteRoute
     }
     '/_authenticated/admin/sperrliste': {
@@ -2238,6 +2278,7 @@ interface AuthenticatedAdminRouteRouteChildren {
   AuthenticatedAdminNachrichtenRoute: typeof AuthenticatedAdminNachrichtenRoute
   AuthenticatedAdminNewsRoute: typeof AuthenticatedAdminNewsRoute
   AuthenticatedAdminQualifikationenRoute: typeof AuthenticatedAdminQualifikationenRoute
+  AuthenticatedAdminRueckmeldungenRoute: typeof AuthenticatedAdminRueckmeldungenRoute
   AuthenticatedAdminSperrlisteRoute: typeof AuthenticatedAdminSperrlisteRoute
   AuthenticatedAdminStatistikRoute: typeof AuthenticatedAdminStatistikRoute
   AuthenticatedAdminSucheRoute: typeof AuthenticatedAdminSucheRoute
@@ -2284,6 +2325,8 @@ const AuthenticatedAdminRouteRouteChildren: AuthenticatedAdminRouteRouteChildren
     AuthenticatedAdminNewsRoute: AuthenticatedAdminNewsRoute,
     AuthenticatedAdminQualifikationenRoute:
       AuthenticatedAdminQualifikationenRoute,
+    AuthenticatedAdminRueckmeldungenRoute:
+      AuthenticatedAdminRueckmeldungenRoute,
     AuthenticatedAdminSperrlisteRoute: AuthenticatedAdminSperrlisteRoute,
     AuthenticatedAdminStatistikRoute: AuthenticatedAdminStatistikRoute,
     AuthenticatedAdminSucheRoute: AuthenticatedAdminSucheRoute,
@@ -2378,6 +2421,7 @@ const rootRouteChildren: RootRouteChildren = {
   MitteilungenRoute: MitteilungenRoute,
   NewsRoute: NewsRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  RueckmeldungRoute: RueckmeldungRoute,
   SatzungRoute: SatzungRoute,
   SicherheitRoute: SicherheitRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,

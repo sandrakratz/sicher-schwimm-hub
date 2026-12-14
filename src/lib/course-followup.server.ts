@@ -85,6 +85,7 @@ export async function followupsFor(
 
 type TokenRow = {
   id: string;
+  course_id: string;
   status: string;
   participant_name: string | null;
   date_of_birth: string | null;
@@ -103,12 +104,12 @@ type TokenRow = {
 };
 
 /** Buchung zum Schlüssel aus der Mail (derselbe Schlüssel wie bei „Kind krank melden“). */
-async function participantByToken(token: string): Promise<TokenRow | null> {
+export async function participantByToken(token: string): Promise<TokenRow | null> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data } = await supabaseAdmin
     .from("course_participants")
     .select(
-      "id,status,participant_name,date_of_birth,participant_email,participant_phone,payer_street,payer_zip,payer_city,is_member,course_requests(parent_name),courses!course_participants_course_id_fkey(name,program_id,course_programs(min_age_years))",
+      "id,course_id,status,participant_name,date_of_birth,participant_email,participant_phone,payer_street,payer_zip,payer_city,is_member,course_requests(parent_name),courses!course_participants_course_id_fkey(name,program_id,course_programs(min_age_years))",
     )
     .eq("push_token", token)
     .maybeSingle();

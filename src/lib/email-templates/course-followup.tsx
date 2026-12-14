@@ -32,7 +32,8 @@ interface Props {
   already_booked?: boolean;
   suggestions?: Suggestion[];
   offer_url?: string;
-  review_url?: string;
+  /** Seite /rueckmeldung (Sterne und zwei Fragen, danach Bitte um Google-Bewertung) */
+  feedback_url?: string;
   optout_url?: string;
   site_base_url?: string;
 }
@@ -45,6 +46,12 @@ const button = {
   borderRadius: "8px",
   fontWeight: "bold",
   textDecoration: "none",
+} as const;
+const buttonOutline = {
+  ...button,
+  backgroundColor: "#ffffff",
+  color: "#0c4a6e",
+  border: "2px solid #0c4a6e",
 } as const;
 
 const Email = (p: Props) => {
@@ -151,22 +158,21 @@ const Email = (p: Props) => {
             </Text>
           )}
 
-          {p.review_url && (
+          {p.feedback_url && (
             <>
               <Hr />
               <Text style={{ marginTop: "16px" }}>
                 <strong>Wie hat es Ihnen gefallen?</strong>
               </Text>
               <Text style={row}>
-                Über eine Bewertung bei Google freuen wir uns sehr. Das dauert nur eine Minute und
-                hilft anderen Familien, einen Schwimmkurs zu finden. Lob und Kritik können Sie uns
-                auch einfach als Antwort auf diese E-Mail schicken.
+                Ihre Meinung hilft uns, unsere Kurse noch besser zu machen: eine Bewertung mit
+                Sternen und zwei kurze Fragen, das dauert etwa eine Minute.
               </Text>
-              <Text style={{ ...row, marginTop: "8px" }}>
-                <Link href={p.review_url} style={{ color: "#0c4a6e", fontWeight: "bold" }}>
-                  Jetzt bei Google bewerten
-                </Link>
-              </Text>
+              <Section style={{ marginTop: "12px" }}>
+                <Button href={p.feedback_url} style={buttonOutline}>
+                  Wie war&apos;s? (1 Minute)
+                </Button>
+              </Section>
             </>
           )}
 
@@ -214,7 +220,7 @@ export const template = {
       },
     ],
     offer_url: "https://sicher-schwimmen.com/folgekurs?token=beispiel",
-    review_url: ORG.googleReviewUrl,
+    feedback_url: "https://sicher-schwimmen.com/rueckmeldung?token=beispiel",
     optout_url: "https://sicher-schwimmen.com/folgekurs?token=beispiel&abbestellen=1",
   },
 } satisfies TemplateEntry;

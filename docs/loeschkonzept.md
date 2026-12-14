@@ -43,6 +43,9 @@ Im Verwaltungsbereich startet der Eingang ab 10.02.2027 den Probelauf per Knopf 
 | Interessen Erwachsenenkurs („kein Interesse“, „übernommen“) | 6 Monate | löschen |
 | Kontaktformular („beantwortet“, „archiviert“) | 6 Monate | löschen |
 | Helfer-Rückmeldungen zu Events | 6 Monate nach dem Event | löschen |
+| Rückmeldung zum Kurs (`course_feedback`): freie Texte ohne Freigabe für die Webseite | 6 Monate nach Abgabe | Texte leeren, Sterne bleiben (täglich im Endpunkt `course-followup`) |
+| Rückmeldung mit Freigabe für die Webseite | bis zum Widerruf der Einwilligung | Text leeren bzw. Freigabe entfernen |
+| Widerspruch gegen Kursempfehlungen (`marketing_optouts`) | solange die Adresse für Kursmails genutzt wird | behalten, damit der Widerspruch beachtet wird |
 | Rundschreiben im Portal | 2 Jahre nach Versand | löschen |
 | Beendete Mitgliedschaften (samt Volljährigkeits-Bestätigung) | 3 Jahre nach „gültig bis“ | löschen |
 | Sperrliste | 2 Jahre nach Eintrag, außer verlängert (`keep_until`) | löschen |
