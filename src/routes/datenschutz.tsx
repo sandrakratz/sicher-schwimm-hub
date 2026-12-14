@@ -254,10 +254,12 @@ function Page() {
         Kurse). Bitte machen Sie dort keine Angaben zur Gesundheit. Die freien Texte löschen wir
         nach 6 Monaten, die Sternebewertung bleibt für die Statistik. Nur wenn Sie es ausdrücklich
         ankreuzen, zeigen wir Ihren Text „Was hat Ihnen besonders gefallen?“ mit Vorname und
-        Anfangsbuchstabe des Nachnamens auf unserer Webseite (Art. 6 Abs. 1 lit. a DSGVO); dann
-        speichern wir ihn, bis Sie die Einwilligung per E-Mail an info@sicher-schwimmen.com
-        widerrufen. Nach dem Absenden bitten wir Sie um eine Bewertung bei Google; erst wenn Sie den
-        Link anklicken, gelten dort die Datenschutzbestimmungen von Google.
+        Anfangsbuchstabe des Nachnamens, Kursangebot, Monat und Ihrer Sternebewertung auf unserer
+        Webseite (Art. 6 Abs. 1 lit. a DSGVO), nachdem der Vorstand ihn geprüft hat, und speichern
+        ihn, bis Sie die Einwilligung per E-Mail an info@sicher-schwimmen.com widerrufen.
+        Durchschnitt und Verteilung aller Sternebewertungen zeigen wir ohne Namen. Nach dem Absenden
+        bitten wir Sie um eine Bewertung bei Google; erst wenn Sie den Link anklicken, gelten dort
+        die Datenschutzbestimmungen von Google.
       </p>
       <p>
         Die Angabe der in den Formularen als Pflichtfelder gekennzeichneten Daten ist für Buchung
