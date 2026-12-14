@@ -12,6 +12,7 @@ Hinweis: Der `apikey`-Header wurde bereits von der Datenbankschnittstelle geschw
 | course-start-reminder-daily | `0 6 * * *` | täglich 06:00 UTC |
 | majority-notice-daily | `0 6 * * *` | täglich 06:00 UTC |
 | partial-certificate-daily | `30 14 * * *` | täglich 14:30 UTC (16:30 Berlin) |
+| course-followup-daily | `0 8,9 * * *` | täglich 08:00 und 09:00 UTC – Abschlussmail 3 Tage nach dem letzten Kurstermin (Dank, Folgekurs, Google-Bewertung), Nachholen bis Tag 10 (Migration `20261216090100_course_followup_cron.sql`, Endpunkt `/api/public/hooks/course-followup`) |
 | payment-check-reminder-daily | `0 6 * * *` | täglich 06:00 UTC |
 | waitlist-sweep-hourly | `0 * * * *` | stündlich |
 | member-account-cleanup-daily | `0 3 * * *` | täglich 03:00 UTC – löscht Logins gekündigter Mitglieder 30 Tage nach „gültig bis“ (Migration `20261121130000_member_account_cleanup_cron.sql`, Endpunkt `/api/public/hooks/member-account-cleanup`) |

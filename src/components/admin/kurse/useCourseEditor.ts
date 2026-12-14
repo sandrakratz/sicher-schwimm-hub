@@ -94,6 +94,7 @@ export function useCourseEditor(onSaved: () => Promise<void>, programs: ProgramR
       start_tentative: !!editing.start_tentative,
       tentative_note: editing.tentative_note || null,
       time_notice: editing.time_notice || null,
+      followup_mail_off: !!editing.followup_mail_off,
     };
     if (realList.length > 0) {
       const first = realList[0];

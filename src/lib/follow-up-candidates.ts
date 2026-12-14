@@ -43,6 +43,64 @@ export const GROUP_LABEL: Record<Group, string> = {
   aufbau: "Bronze/Silber/Gold vorhanden – Aufbaukurs",
 };
 
+/**
+ * Welche Kursangebote (Name oder Slug) als Nächstes passen. Gilt für die Verwaltung („Folgekurse“)
+ * und für die Abschlussmail. Wasserzeit: Schwimmstarter oder, solange das Alter passt, noch einmal
+ * Wasserzeit (Vorstand 14.12.2026).
+ */
+export const NEXT_PROGRAM: Record<Group, RegExp> = {
+  wasserzeit: /schwimmstarter|wasserzeit/i,
+  schwimmstarter: /seepferdchen/i,
+  seepferdchen: /seepferdchen/i,
+  bronze: /bronze|aufbau/i,
+  aufbau: /aufbau|bronze|silber|gold/i,
+};
+
+/** Zeile aus `course_participants` mit dieser Auswahl → `BookingRow`. */
+export const BOOKING_ROW_SELECT =
+  "id,participant_name,date_of_birth,participant_email,participant_phone,status,exam_level,goal_reached,badge,belt_blocks,course_id,courses!course_participants_course_id_fkey(name,starts_on,ends_on),course_requests(parent_name,contact_permission,swimming_level)";
+
+export type BookingRowRaw = {
+  id: string;
+  participant_name: string | null;
+  date_of_birth: string | null;
+  participant_email: string | null;
+  participant_phone: string | null;
+  status: string;
+  exam_level: string | null;
+  goal_reached: boolean | null;
+  badge: string | null;
+  belt_blocks: number | null;
+  course_id: string;
+  courses: { name: string; starts_on: string | null; ends_on: string | null } | null;
+  course_requests: {
+    parent_name: string | null;
+    contact_permission: boolean | null;
+    swimming_level: string | null;
+  } | null;
+};
+
+export function toBookingRow(r: BookingRowRaw): BookingRow {
+  return {
+    id: r.id,
+    participant_name: r.participant_name,
+    date_of_birth: r.date_of_birth,
+    participant_email: r.participant_email,
+    participant_phone: r.participant_phone,
+    status: r.status,
+    exam_level: r.exam_level,
+    goal_reached: r.goal_reached,
+    badge: r.badge,
+    belt_blocks: r.belt_blocks,
+    course_name: r.courses?.name ?? "—",
+    starts_on: r.courses?.starts_on ?? null,
+    ends_on: r.courses?.ends_on ?? null,
+    parent_name: r.course_requests?.parent_name ?? null,
+    contact_permission: r.course_requests?.contact_permission ?? null,
+    request_level: r.course_requests?.swimming_level ?? null,
+  };
+}
+
 export type Candidate = {
   key: string;
   name: string;

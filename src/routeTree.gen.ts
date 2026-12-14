@@ -15,6 +15,7 @@ import { Route as AbmeldenRouteImport } from './routes/abmelden'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as DatenschutzRouteImport } from './routes/datenschutz'
 import { Route as FaqRouteImport } from './routes/faq'
+import { Route as FolgekursRouteImport } from './routes/folgekurs'
 import { Route as ImpressumRouteImport } from './routes/impressum'
 import { Route as KontaktRouteImport } from './routes/kontakt'
 import { Route as KursAnfragenRouteImport } from './routes/kurs-anfragen'
@@ -107,6 +108,7 @@ import { Route as AuthenticatedAdminKursangebotProgramIdRouteImport } from './ro
 import { Route as AuthenticatedTrainerAbzeichenCourseIdRouteImport } from './routes/_authenticated/trainer/abzeichen.$courseId'
 import { Route as ApiPublicHooksBadgePrepReminderRouteImport } from './routes/api/public/hooks/badge-prep-reminder'
 import { Route as ApiPublicHooksBirthdayGreetingRouteImport } from './routes/api/public/hooks/birthday-greeting'
+import { Route as ApiPublicHooksCourseFollowupRouteImport } from './routes/api/public/hooks/course-followup'
 import { Route as ApiPublicHooksCourseStartReminderRouteImport } from './routes/api/public/hooks/course-start-reminder'
 import { Route as ApiPublicHooksDailyDigestRouteImport } from './routes/api/public/hooks/daily-digest'
 import { Route as ApiPublicHooksMajorityNoticeRouteImport } from './routes/api/public/hooks/majority-notice'
@@ -144,6 +146,11 @@ const DatenschutzRoute = DatenschutzRouteImport.update({
 const FaqRoute = FaqRouteImport.update({
   id: '/faq',
   path: '/faq',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FolgekursRoute = FolgekursRouteImport.update({
+  id: '/folgekurs',
+  path: '/folgekurs',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ImpressumRoute = ImpressumRouteImport.update({
@@ -658,6 +665,12 @@ const ApiPublicHooksBirthdayGreetingRoute =
     path: '/api/public/hooks/birthday-greeting',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksCourseFollowupRoute =
+  ApiPublicHooksCourseFollowupRouteImport.update({
+    id: '/api/public/hooks/course-followup',
+    path: '/api/public/hooks/course-followup',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksCourseStartReminderRoute =
   ApiPublicHooksCourseStartReminderRouteImport.update({
     id: '/api/public/hooks/course-start-reminder',
@@ -719,6 +732,7 @@ export interface FileRoutesByFullPath {
   '/auth': typeof AuthRoute
   '/datenschutz': typeof DatenschutzRoute
   '/faq': typeof FaqRoute
+  '/folgekurs': typeof FolgekursRoute
   '/impressum': typeof ImpressumRoute
   '/kontakt': typeof KontaktRoute
   '/kurs-anfragen': typeof KursAnfragenRoute
@@ -811,6 +825,7 @@ export interface FileRoutesByFullPath {
   '/trainer/abzeichen/$courseId': typeof AuthenticatedTrainerAbzeichenCourseIdRoute
   '/api/public/hooks/badge-prep-reminder': typeof ApiPublicHooksBadgePrepReminderRoute
   '/api/public/hooks/birthday-greeting': typeof ApiPublicHooksBirthdayGreetingRoute
+  '/api/public/hooks/course-followup': typeof ApiPublicHooksCourseFollowupRoute
   '/api/public/hooks/course-start-reminder': typeof ApiPublicHooksCourseStartReminderRoute
   '/api/public/hooks/daily-digest': typeof ApiPublicHooksDailyDigestRoute
   '/api/public/hooks/majority-notice': typeof ApiPublicHooksMajorityNoticeRoute
@@ -827,6 +842,7 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
   '/datenschutz': typeof DatenschutzRoute
   '/faq': typeof FaqRoute
+  '/folgekurs': typeof FolgekursRoute
   '/impressum': typeof ImpressumRoute
   '/kontakt': typeof KontaktRoute
   '/kurs-anfragen': typeof KursAnfragenRoute
@@ -918,6 +934,7 @@ export interface FileRoutesByTo {
   '/trainer/abzeichen/$courseId': typeof AuthenticatedTrainerAbzeichenCourseIdRoute
   '/api/public/hooks/badge-prep-reminder': typeof ApiPublicHooksBadgePrepReminderRoute
   '/api/public/hooks/birthday-greeting': typeof ApiPublicHooksBirthdayGreetingRoute
+  '/api/public/hooks/course-followup': typeof ApiPublicHooksCourseFollowupRoute
   '/api/public/hooks/course-start-reminder': typeof ApiPublicHooksCourseStartReminderRoute
   '/api/public/hooks/daily-digest': typeof ApiPublicHooksDailyDigestRoute
   '/api/public/hooks/majority-notice': typeof ApiPublicHooksMajorityNoticeRoute
@@ -936,6 +953,7 @@ export interface FileRoutesById {
   '/auth': typeof AuthRoute
   '/datenschutz': typeof DatenschutzRoute
   '/faq': typeof FaqRoute
+  '/folgekurs': typeof FolgekursRoute
   '/impressum': typeof ImpressumRoute
   '/kontakt': typeof KontaktRoute
   '/kurs-anfragen': typeof KursAnfragenRoute
@@ -1028,6 +1046,7 @@ export interface FileRoutesById {
   '/_authenticated/trainer/abzeichen/$courseId': typeof AuthenticatedTrainerAbzeichenCourseIdRoute
   '/api/public/hooks/badge-prep-reminder': typeof ApiPublicHooksBadgePrepReminderRoute
   '/api/public/hooks/birthday-greeting': typeof ApiPublicHooksBirthdayGreetingRoute
+  '/api/public/hooks/course-followup': typeof ApiPublicHooksCourseFollowupRoute
   '/api/public/hooks/course-start-reminder': typeof ApiPublicHooksCourseStartReminderRoute
   '/api/public/hooks/daily-digest': typeof ApiPublicHooksDailyDigestRoute
   '/api/public/hooks/majority-notice': typeof ApiPublicHooksMajorityNoticeRoute
@@ -1046,6 +1065,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/datenschutz'
     | '/faq'
+    | '/folgekurs'
     | '/impressum'
     | '/kontakt'
     | '/kurs-anfragen'
@@ -1138,6 +1158,7 @@ export interface FileRouteTypes {
     | '/trainer/abzeichen/$courseId'
     | '/api/public/hooks/badge-prep-reminder'
     | '/api/public/hooks/birthday-greeting'
+    | '/api/public/hooks/course-followup'
     | '/api/public/hooks/course-start-reminder'
     | '/api/public/hooks/daily-digest'
     | '/api/public/hooks/majority-notice'
@@ -1154,6 +1175,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/datenschutz'
     | '/faq'
+    | '/folgekurs'
     | '/impressum'
     | '/kontakt'
     | '/kurs-anfragen'
@@ -1245,6 +1267,7 @@ export interface FileRouteTypes {
     | '/trainer/abzeichen/$courseId'
     | '/api/public/hooks/badge-prep-reminder'
     | '/api/public/hooks/birthday-greeting'
+    | '/api/public/hooks/course-followup'
     | '/api/public/hooks/course-start-reminder'
     | '/api/public/hooks/daily-digest'
     | '/api/public/hooks/majority-notice'
@@ -1262,6 +1285,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/datenschutz'
     | '/faq'
+    | '/folgekurs'
     | '/impressum'
     | '/kontakt'
     | '/kurs-anfragen'
@@ -1354,6 +1378,7 @@ export interface FileRouteTypes {
     | '/_authenticated/trainer/abzeichen/$courseId'
     | '/api/public/hooks/badge-prep-reminder'
     | '/api/public/hooks/birthday-greeting'
+    | '/api/public/hooks/course-followup'
     | '/api/public/hooks/course-start-reminder'
     | '/api/public/hooks/daily-digest'
     | '/api/public/hooks/majority-notice'
@@ -1372,6 +1397,7 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   DatenschutzRoute: typeof DatenschutzRoute
   FaqRoute: typeof FaqRoute
+  FolgekursRoute: typeof FolgekursRoute
   ImpressumRoute: typeof ImpressumRoute
   KontaktRoute: typeof KontaktRoute
   KursAnfragenRoute: typeof KursAnfragenRoute
@@ -1408,6 +1434,7 @@ export interface RootRouteChildren {
   ApiPublicTrainerIcsRoute: typeof ApiPublicTrainerIcsRoute
   ApiPublicHooksBadgePrepReminderRoute: typeof ApiPublicHooksBadgePrepReminderRoute
   ApiPublicHooksBirthdayGreetingRoute: typeof ApiPublicHooksBirthdayGreetingRoute
+  ApiPublicHooksCourseFollowupRoute: typeof ApiPublicHooksCourseFollowupRoute
   ApiPublicHooksCourseStartReminderRoute: typeof ApiPublicHooksCourseStartReminderRoute
   ApiPublicHooksDailyDigestRoute: typeof ApiPublicHooksDailyDigestRoute
   ApiPublicHooksMajorityNoticeRoute: typeof ApiPublicHooksMajorityNoticeRoute
@@ -1461,6 +1488,13 @@ declare module '@tanstack/react-router' {
       path: '/faq'
       fullPath: '/faq'
       preLoaderRoute: typeof FaqRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/folgekurs': {
+      id: '/folgekurs'
+      path: '/folgekurs'
+      fullPath: '/folgekurs'
+      preLoaderRoute: typeof FolgekursRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/impressum': {
@@ -2107,6 +2141,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksBirthdayGreetingRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/course-followup': {
+      id: '/api/public/hooks/course-followup'
+      path: '/api/public/hooks/course-followup'
+      fullPath: '/api/public/hooks/course-followup'
+      preLoaderRoute: typeof ApiPublicHooksCourseFollowupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/course-start-reminder': {
       id: '/api/public/hooks/course-start-reminder'
       path: '/api/public/hooks/course-start-reminder'
@@ -2325,6 +2366,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   DatenschutzRoute: DatenschutzRoute,
   FaqRoute: FaqRoute,
+  FolgekursRoute: FolgekursRoute,
   ImpressumRoute: ImpressumRoute,
   KontaktRoute: KontaktRoute,
   KursAnfragenRoute: KursAnfragenRoute,
@@ -2362,6 +2404,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicTrainerIcsRoute: ApiPublicTrainerIcsRoute,
   ApiPublicHooksBadgePrepReminderRoute: ApiPublicHooksBadgePrepReminderRoute,
   ApiPublicHooksBirthdayGreetingRoute: ApiPublicHooksBirthdayGreetingRoute,
+  ApiPublicHooksCourseFollowupRoute: ApiPublicHooksCourseFollowupRoute,
   ApiPublicHooksCourseStartReminderRoute:
     ApiPublicHooksCourseStartReminderRoute,
   ApiPublicHooksDailyDigestRoute: ApiPublicHooksDailyDigestRoute,

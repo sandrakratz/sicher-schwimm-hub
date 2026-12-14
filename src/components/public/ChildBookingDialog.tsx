@@ -15,7 +15,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { HoneypotField } from "@/components/form-support";
 import { PaymentSummary } from "@/components/PaymentSummary";
-import type { BookingSuccess } from "@/components/AdultBookingDialog";
+import type { BookingPrefill, BookingSuccess } from "@/components/AdultBookingDialog";
+import { FOLLOWUP_MAIL_NOTICE } from "@/lib/course-followup";
 import { useFormTracking } from "@/lib/analytics/forms";
 import { formatPrice, fullName, todayBerlinIso } from "@/lib/format";
 import { proratePrice } from "@/lib/prorated-price";
@@ -147,25 +148,30 @@ export function ChildBookingDialog({
   onClose,
   onSuccess,
   onBlocked,
+  initial,
+  origin,
 }: {
   program: CourseProgram;
   term: CourseTerm | null;
   onClose: () => void;
   onSuccess: (r: BookingSuccess) => void;
   onBlocked: () => void;
+  /** Vorausgefüllte Angaben (Folgekurs aus der Abschlussmail); Zustimmungen bleiben leer. */
+  initial?: BookingPrefill;
+  origin?: "folgekurs";
 }) {
   const ft = useFormTracking("kursbuchung_kind");
   const [submitting, setSubmitting] = useState(false);
   const [form, setForm] = useState({
-    parentFirstName: "",
-    parentLastName: "",
-    parentEmail: "",
-    parentPhone: "",
-    parentStreet: "",
-    parentZip: "",
-    parentCity: "",
+    parentFirstName: initial?.parentFirstName ?? "",
+    parentLastName: initial?.parentLastName ?? "",
+    parentEmail: initial?.email ?? "",
+    parentPhone: initial?.phone ?? "",
+    parentStreet: initial?.street ?? "",
+    parentZip: initial?.zip ?? "",
+    parentCity: initial?.city ?? "",
     message: "",
-    isMember: false,
+    isMember: initial?.isMember ?? false,
     acceptTerms: false,
     gdprConsent: false,
     healthConsent: false,
@@ -173,7 +179,13 @@ export function ChildBookingDialog({
   });
   const set = (k: keyof typeof form, v: string | boolean) => setForm((f) => ({ ...f, [k]: v }));
   // kids[0] = angemeldetes Kind, danach Geschwister
-  const [kids, setKids] = useState<Kid[]>([emptyKid()]);
+  const [kids, setKids] = useState<Kid[]>([
+    {
+      ...emptyKid(initial?.childLastName ?? ""),
+      childName: initial?.childFirstName ?? "",
+      childDob: initial?.childDob ?? "",
+    },
+  ]);
   const setKid = (i: number, k: keyof Kid, v: string) =>
     setKids((l) => l.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
   const siblings = kids.length - 1;
@@ -249,6 +261,7 @@ export function ChildBookingDialog({
               isMember: form.isMember,
               acceptTerms: true,
               gdprConsent: true,
+              origin,
               website: form.website,
             },
           })) as BookResult;
@@ -475,6 +488,7 @@ export function ChildBookingDialog({
             </Link>{" "}
             gelesen. *
           </CheckRow>
+          <p className="text-xs text-muted-foreground">{FOLLOWUP_MAIL_NOTICE}</p>
 
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose} disabled={submitting}>

@@ -25,6 +25,7 @@ import { template as waitlistDeactivated } from "./waitlist-deactivated";
 import { template as courseRemovalUnpaid } from "./course-removal-unpaid";
 import { template as courseRemovalAgreed } from "./course-removal-agreed";
 import { template as courseStartReminder } from "./course-start-reminder";
+import { template as courseFollowup } from "./course-followup";
 import { rescheduleTemplate, cancelTemplate } from "./course-lifecycle";
 import { template as partialCertificate } from "./partial-certificate";
 import { template as courseTransfer } from "./course-transfer";
@@ -79,6 +80,7 @@ export const TEMPLATES: Record<string, TemplateEntry> = {
   "course-removal-unpaid": courseRemovalUnpaid,
   "course-removal-agreed": courseRemovalAgreed,
   "course-start-reminder": courseStartReminder,
+  "course-followup": courseFollowup,
   "payment-received": paymentReceived,
   "partial-certificate": partialCertificate,
   "course-rescheduled": rescheduleTemplate,

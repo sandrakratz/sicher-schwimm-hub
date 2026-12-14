@@ -56,8 +56,8 @@ function Page() {
         <li>
           <strong>Art. 6 Abs. 1 lit. f DSGVO</strong> (berechtigte Interessen): sicherer und
           störungsfreier Betrieb der Webseite, Abwehr von Missbrauch, Nachweis von Erklärungen (z.
-          B. Widerruf), Pflege einer internen Sperrliste (siehe Ziffer 9) sowie Beantwortung von
-          Anfragen.
+          B. Widerruf), Pflege einer internen Sperrliste (siehe Ziffer 9), Beantwortung von Anfragen
+          sowie Empfehlungen passender Folgekurse per E-Mail nach Kursende (siehe Ziffer 7).
         </li>
         <li>
           <strong>Art. 6 Abs. 1 lit. a DSGVO</strong> (Einwilligung): Push-Mitteilungen,
@@ -233,6 +233,20 @@ function Page() {
         über den Abmeldelink abbestellt werden.
       </p>
       <p>
+        <strong>E-Mail nach Kursende:</strong> Wenige Tage nach dem letzten Kurstermin schicken wir
+        an die bei der Buchung angegebene E-Mail-Adresse einen Dank, Vorschläge für passende
+        Folgekurse und die Bitte um eine Bewertung. Für die Vorschläge nutzen wir die vorhandenen
+        Buchungsangaben (bisherige Kurse, Lernstand und Alter des Kindes). Rechtsgrundlage ist unser
+        berechtigtes Interesse, Teilnehmende über eigene ähnliche Angebote zu informieren (Art. 6
+        Abs. 1 lit. f DSGVO, § 7 Abs. 3 UWG). Über den Link in der E-Mail sehen Sie die Vorschläge
+        mit Ihren bereits ausgefüllten Angaben und können buchen. Sie können diesen E-Mails
+        jederzeit widersprechen, über den Link in jeder dieser E-Mails oder per E-Mail an
+        info@sicher-schwimmen.com. Wir speichern Ihre E-Mail-Adresse dann auf einer
+        Widerspruchsliste, damit wir Ihnen keine Kursempfehlungen mehr senden; Buchungs-, Termin-
+        und Zahlungsmails erhalten Sie weiterhin. Der Link zur Bewertung führt zu Google; erst wenn
+        Sie ihn anklicken, gelten dort die Datenschutzbestimmungen von Google.
+      </p>
+      <p>
         Die Angabe der in den Formularen als Pflichtfelder gekennzeichneten Daten ist für Buchung
         bzw. Mitgliedschaft erforderlich; ohne diese Angaben können wir den Vertrag nicht schließen.
         Die Daten der Kinder erhalten wir von den Eltern bzw. Sorgeberechtigten.
@@ -404,7 +418,7 @@ function Page() {
         dieser gesondert benannt.
       </p>
 
-      <p className="text-sm text-muted-foreground">Stand: Oktober 2026</p>
+      <p className="text-sm text-muted-foreground">Stand: Dezember 2026</p>
     </LegalPage>
   );
 }

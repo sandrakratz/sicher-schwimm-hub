@@ -46,6 +46,8 @@ const joinSchema = z
     contactPermission: z.literal(true),
     /** Eltern haben bestätigt: nur Kurse nach dem letzten Termin mit freien Plätzen. */
     laterOnly: z.boolean().optional(),
+    /** Eintrag über die Seite /folgekurs aus der Abschlussmail */
+    origin: z.literal("folgekurs").optional(),
     website: z.string().max(0).optional(),
   })
   // Ohne Kursangebot bekäme der Eintrag nie ein automatisches Angebot – das Formular verlangt den
@@ -210,7 +212,7 @@ export const joinWaitlist = createServerFn({ method: "POST" })
           // nur Hinweis, Text steht im Admin-Bereich
           has_parent_notes: Boolean(data.notes),
           privacy_accepted: true,
-          message: `Neue Eintragung auf der Warteliste über die Webseite (Mitglied: ${memberDecision.isMember ? "ja" : memberDecision.check === "pending" ? "angegeben, ungeprüft" : "nein"})`,
+          message: `Neue Eintragung auf der Warteliste über ${data.origin === "folgekurs" ? "die Abschlussmail (Folgekurs)" : "die Webseite"} (Mitglied: ${memberDecision.isMember ? "ja" : memberDecision.check === "pending" ? "angegeben, ungeprüft" : "nein"})`,
           submitted_at: new Date().toISOString(),
           created_at: new Date().toISOString(),
           program_name: programName,

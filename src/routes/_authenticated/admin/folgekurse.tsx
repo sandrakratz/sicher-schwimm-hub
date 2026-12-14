@@ -16,10 +16,12 @@ import { fetchAll } from "@/lib/fetch-all";
 import { beltLabel } from "@/lib/belt";
 import { FollowupChildDialog, type CourseOption } from "@/components/admin/FollowupChildDialog";
 import {
+  BOOKING_ROW_SELECT,
   buildCandidates,
   GROUP_LABEL,
   LEVEL_LABEL,
-  type BookingRow,
+  toBookingRow,
+  type BookingRowRaw,
   type Candidate,
   type Group,
 } from "@/lib/follow-up-candidates";
@@ -58,25 +60,7 @@ export const Route = createFileRoute("/_authenticated/admin/folgekurse")({
   }),
 });
 
-type Raw = {
-  id: string;
-  participant_name: string | null;
-  date_of_birth: string | null;
-  participant_email: string | null;
-  participant_phone: string | null;
-  status: string;
-  exam_level: string | null;
-  goal_reached: boolean | null;
-  badge: string | null;
-  belt_blocks: number | null;
-  course_id: string;
-  courses: { name: string; starts_on: string | null; ends_on: string | null } | null;
-  course_requests: {
-    parent_name: string | null;
-    contact_permission: boolean | null;
-    swimming_level: string | null;
-  } | null;
-};
+type Raw = BookingRowRaw;
 
 const GROUPS: Group[] = ["wasserzeit", "schwimmstarter", "seepferdchen", "bronze", "aufbau"];
 const BELT_GROUPS: Group[] = ["wasserzeit", "schwimmstarter"];
@@ -111,9 +95,7 @@ function Page() {
         const raw = await fetchAll<Raw>((from, to) =>
           supabase
             .from("course_participants")
-            .select(
-              "id,participant_name,date_of_birth,participant_email,participant_phone,status,exam_level,goal_reached,badge,belt_blocks,course_id,courses!course_participants_course_id_fkey(name,starts_on,ends_on),course_requests(parent_name,contact_permission,swimming_level)",
-            )
+            .select(BOOKING_ROW_SELECT)
             .order("id")
             .range(from, to),
         );
@@ -126,24 +108,7 @@ function Page() {
               .order("id")
               .range(from, to),
         );
-        const rows: BookingRow[] = raw.map((r) => ({
-          id: r.id,
-          participant_name: r.participant_name,
-          date_of_birth: r.date_of_birth,
-          participant_email: r.participant_email,
-          participant_phone: r.participant_phone,
-          status: r.status,
-          exam_level: r.exam_level,
-          goal_reached: r.goal_reached,
-          badge: r.badge,
-          belt_blocks: r.belt_blocks,
-          course_name: r.courses?.name ?? "—",
-          starts_on: r.courses?.starts_on ?? null,
-          ends_on: r.courses?.ends_on ?? null,
-          parent_name: r.course_requests?.parent_name ?? null,
-          contact_permission: r.course_requests?.contact_permission ?? null,
-          request_level: r.course_requests?.swimming_level ?? null,
-        }));
+        const rows = raw.map(toBookingRow);
         const today = todayBerlinIso();
         setCandidates(buildCandidates(rows, waiting, today));
 
