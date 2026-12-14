@@ -243,8 +243,21 @@ function Page() {
         jederzeit widersprechen, über den Link in jeder dieser E-Mails oder per E-Mail an
         info@sicher-schwimmen.com. Wir speichern Ihre E-Mail-Adresse dann auf einer
         Widerspruchsliste, damit wir Ihnen keine Kursempfehlungen mehr senden; Buchungs-, Termin-
-        und Zahlungsmails erhalten Sie weiterhin. Der Link zur Bewertung führt zu Google; erst wenn
-        Sie ihn anklicken, gelten dort die Datenschutzbestimmungen von Google.
+        und Zahlungsmails erhalten Sie weiterhin.
+      </p>
+      <p>
+        <strong>Rückmeldung zum Kurs:</strong> Über den Link „Wie war&apos;s?“ in dieser E-Mail
+        können Sie den Kurs freiwillig mit 1 bis 5 Sternen bewerten und uns schreiben, was Ihnen
+        gefallen hat und was wir besser machen können. Wir speichern Ihre Angaben zusammen mit der
+        Buchung, damit wir sie dem Kurs zuordnen können; sehen kann sie nur der Vorstand
+        (Rechtsgrundlage: Art. 6 Abs. 1 lit. f DSGVO, unser Interesse an der Verbesserung unserer
+        Kurse). Bitte machen Sie dort keine Angaben zur Gesundheit. Die freien Texte löschen wir
+        nach 6 Monaten, die Sternebewertung bleibt für die Statistik. Nur wenn Sie es ausdrücklich
+        ankreuzen, zeigen wir Ihren Text „Was hat Ihnen besonders gefallen?“ mit Vorname und
+        Anfangsbuchstabe des Nachnamens auf unserer Webseite (Art. 6 Abs. 1 lit. a DSGVO); dann
+        speichern wir ihn, bis Sie die Einwilligung per E-Mail an info@sicher-schwimmen.com
+        widerrufen. Nach dem Absenden bitten wir Sie um eine Bewertung bei Google; erst wenn Sie den
+        Link anklicken, gelten dort die Datenschutzbestimmungen von Google.
       </p>
       <p>
         Die Angabe der in den Formularen als Pflichtfelder gekennzeichneten Daten ist für Buchung

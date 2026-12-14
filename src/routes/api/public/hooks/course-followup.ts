@@ -4,7 +4,7 @@ import { FOLLOWUP_DAYS_AFTER, FOLLOWUP_LAST_DAY, followupOldestDay } from "@/lib
 
 /**
  * Abschlussmail nach Kursende: Dank, passender Folgekurs (Link zu /folgekurs) und Bitte um eine
- * Google-Bewertung. Geht 3 Tage nach dem letzten Termin an jede bestätigte Buchung, einmal je Kind
+ * Rückmeldung (/rueckmeldung, danach Google-Bewertung). Geht 3 Tage nach dem letzten Termin an jede bestätigte Buchung, einmal je Kind
  * und Kurs, und wird bis Tag 10 nachgeholt. Zur Einführung einmalig auch für Kurse, die seit
  * FOLLOWUP_BACKLOG_SINCE geendet haben (verteilt auf mehrere Tage, ältere zuerst).
  * Nicht für: Kurse mit „keine Abschlussmail“ (courses.followup_mail_off), abgesagte Kurse (archiviert),
@@ -38,13 +38,25 @@ export const Route = createFileRoute("/api/public/hooks/course-followup")({
         const { queueTemplateEmail, checkDailyLimitWarning } =
           await import("@/lib/email-send.server");
         const { followupsFor } = await import("@/lib/course-followup.server");
-        const { ORG } = await import("@/lib/billing-config");
+        const { FEEDBACK_TEXT_MONTHS } = await import("@/lib/course-feedback");
 
         const json = (body: unknown, status = 200) =>
           new Response(JSON.stringify(body), {
             status,
             headers: { "Content-Type": "application/json" },
           });
+
+        // Löschfrist Rückmeldungen: freie Texte ohne Freigabe für die Webseite nach 6 Monaten leeren,
+        // Sterne bleiben. Läuft hier mit, weil dieser Aufruf täglich kommt.
+        const textCutoff = new Date();
+        textCutoff.setMonth(textCutoff.getMonth() - FEEDBACK_TEXT_MONTHS);
+        const { error: clearError } = await (supabaseAdmin as any)
+          .from("course_feedback")
+          .update({ liked: null, improve: null, texts_cleared_at: new Date().toISOString() })
+          .eq("public_ok", false)
+          .is("texts_cleared_at", null)
+          .lt("created_at", textCutoff.toISOString());
+        if (clearError) console.error("course_feedback: Texte leeren fehlgeschlagen", clearError);
 
         const today = todayBerlinIso();
         const newest = addDays(today, -FOLLOWUP_DAYS_AFTER);
@@ -174,7 +186,7 @@ export const Route = createFileRoute("/api/public/hooks/course-followup")({
                 })),
               })),
               offer_url: f.suggestions.length ? offerUrl : undefined,
-              review_url: ORG.googleReviewUrl,
+              feedback_url: `${SITE}/rueckmeldung?token=${p.push_token}`,
               optout_url: `${offerUrl}&abbestellen=1`,
               site_base_url: SITE,
             },
