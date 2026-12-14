@@ -21,6 +21,8 @@ import kids from "@/assets/kids-swimming.jpg";
 import beaver from "@/assets/sicher-schwimmen-rund-gross.webp";
 import { COURSE_LOCATION } from "@/lib/billing-config";
 import { listCoursePrograms, type CourseProgram } from "@/lib/courses-public.functions";
+import { getPublicReviews } from "@/lib/course-feedback.functions";
+import { ReviewsTeaser } from "@/components/public/Reviews";
 import {
   ADULT_COURSE_PRICE_MEMBER,
   ADULT_COURSE_PRICE_NON_MEMBER,
@@ -31,7 +33,14 @@ import {
 const CARD_ICONS = [Waves, Heart, GraduationCap, Sparkles];
 
 export const Route = createFileRoute("/")({
-  loader: async () => await listCoursePrograms(),
+  loader: async () => {
+    const [programs, reviews] = await Promise.all([
+      listCoursePrograms(),
+      // Bewertungen sind optional: ein Fehler darf die Startseite nicht verhindern
+      getPublicReviews().catch(() => null),
+    ]);
+    return { programs, reviews };
+  },
   head: () => ({
     meta: [
       {
@@ -80,7 +89,8 @@ export const Route = createFileRoute("/")({
 });
 
 function Home() {
-  const programs = (Route.useLoaderData() ?? []) as Array<CourseProgram>;
+  const { programs: loaded, reviews } = Route.useLoaderData();
+  const programs = (loaded ?? []) as Array<CourseProgram>;
   // Das Erwachsenen-Angebot hat einen eigenen Teaser und erscheint nicht zusätzlich in den Kurskarten
   const adult = programs.find((p) => p.slug === ADULT_COURSE_SLUG);
   const featured = programs.filter((p) => p.slug !== ADULT_COURSE_SLUG).slice(0, 4);
@@ -361,6 +371,8 @@ function Home() {
           </Button>
         </div>
       </section>
+
+      <ReviewsTeaser reviews={reviews} />
 
       {/* CTA */}
       <section className="container mx-auto px-4 pb-20">

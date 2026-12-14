@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AbmeldenRouteImport } from './routes/abmelden'
 import { Route as AuthRouteImport } from './routes/auth'
+import { Route as BewertungenRouteImport } from './routes/bewertungen'
 import { Route as DatenschutzRouteImport } from './routes/datenschutz'
 import { Route as FaqRouteImport } from './routes/faq'
 import { Route as FolgekursRouteImport } from './routes/folgekurs'
@@ -138,6 +139,11 @@ const AbmeldenRoute = AbmeldenRouteImport.update({
 const AuthRoute = AuthRouteImport.update({
   id: '/auth',
   path: '/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BewertungenRoute = BewertungenRouteImport.update({
+  id: '/bewertungen',
+  path: '/bewertungen',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DatenschutzRoute = DatenschutzRouteImport.update({
@@ -743,6 +749,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/abmelden': typeof AbmeldenRoute
   '/auth': typeof AuthRoute
+  '/bewertungen': typeof BewertungenRoute
   '/datenschutz': typeof DatenschutzRoute
   '/faq': typeof FaqRoute
   '/folgekurs': typeof FolgekursRoute
@@ -855,6 +862,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/abmelden': typeof AbmeldenRoute
   '/auth': typeof AuthRoute
+  '/bewertungen': typeof BewertungenRoute
   '/datenschutz': typeof DatenschutzRoute
   '/faq': typeof FaqRoute
   '/folgekurs': typeof FolgekursRoute
@@ -968,6 +976,7 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/abmelden': typeof AbmeldenRoute
   '/auth': typeof AuthRoute
+  '/bewertungen': typeof BewertungenRoute
   '/datenschutz': typeof DatenschutzRoute
   '/faq': typeof FaqRoute
   '/folgekurs': typeof FolgekursRoute
@@ -1082,6 +1091,7 @@ export interface FileRouteTypes {
     | '/'
     | '/abmelden'
     | '/auth'
+    | '/bewertungen'
     | '/datenschutz'
     | '/faq'
     | '/folgekurs'
@@ -1194,6 +1204,7 @@ export interface FileRouteTypes {
     | '/'
     | '/abmelden'
     | '/auth'
+    | '/bewertungen'
     | '/datenschutz'
     | '/faq'
     | '/folgekurs'
@@ -1306,6 +1317,7 @@ export interface FileRouteTypes {
     | '/_authenticated'
     | '/abmelden'
     | '/auth'
+    | '/bewertungen'
     | '/datenschutz'
     | '/faq'
     | '/folgekurs'
@@ -1420,6 +1432,7 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AbmeldenRoute: typeof AbmeldenRoute
   AuthRoute: typeof AuthRoute
+  BewertungenRoute: typeof BewertungenRoute
   DatenschutzRoute: typeof DatenschutzRoute
   FaqRoute: typeof FaqRoute
   FolgekursRoute: typeof FolgekursRoute
@@ -1500,6 +1513,13 @@ declare module '@tanstack/react-router' {
       path: '/auth'
       fullPath: '/auth'
       preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/bewertungen': {
+      id: '/bewertungen'
+      path: '/bewertungen'
+      fullPath: '/bewertungen'
+      preLoaderRoute: typeof BewertungenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/datenschutz': {
@@ -2407,6 +2427,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AbmeldenRoute: AbmeldenRoute,
   AuthRoute: AuthRoute,
+  BewertungenRoute: BewertungenRoute,
   DatenschutzRoute: DatenschutzRoute,
   FaqRoute: FaqRoute,
   FolgekursRoute: FolgekursRoute,

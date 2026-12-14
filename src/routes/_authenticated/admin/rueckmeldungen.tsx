@@ -1,6 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { ConfirmActionDialog } from "@/components/admin/ConfirmActionDialog";
 import { Star } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -14,8 +17,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { listFeedback, type FeedbackListItem } from "@/lib/course-feedback.functions";
-import { averageRating, FEEDBACK_TEXT_MONTHS } from "@/lib/course-feedback";
+import {
+  listFeedback,
+  setFeedbackPublication,
+  type FeedbackListItem,
+} from "@/lib/course-feedback.functions";
+import { averageRating, FEEDBACK_TEXT_MONTHS, MIN_PUBLIC_REVIEWS } from "@/lib/course-feedback";
 import { formatDateBerlin } from "@/lib/format";
 
 export const Route = createFileRoute("/_authenticated/admin/rueckmeldungen")({
@@ -38,7 +45,7 @@ export const Route = createFileRoute("/_authenticated/admin/rueckmeldungen")({
   }),
 });
 
-type Tab = "alle" | "kritik" | "webseite";
+type Tab = "alle" | "kritik" | "pruefen" | "webseite";
 const TABS: { key: Tab; label: string; help: string }[] = [
   { key: "alle", label: "Alle", help: "Alle Rückmeldungen, neueste zuerst." },
   {
@@ -47,11 +54,25 @@ const TABS: { key: Tab; label: string; help: string }[] = [
     help: "Rückmeldungen mit Text unter „Was können wir besser machen?“ oder mit 1–3 Sternen.",
   },
   {
+    key: "pruefen",
+    label: "Webseite: zu prüfen",
+    help: "Die Familie erlaubt, den Text „Was hat besonders gefallen?“ mit Vorname und Anfangsbuchstabe auf der Webseite zu zeigen. Prüfe nur auf Kindernamen und unpassende Inhalte, nicht nach Sternen: Auf der Webseite steht, dass wir nicht nach Sternen auswählen.",
+  },
+  {
     key: "webseite",
-    label: "Für die Webseite freigegeben",
-    help: "Die Familie erlaubt, den Text „Was hat besonders gefallen?“ mit Vorname und Anfangsbuchstabe auf der Webseite zu zeigen.",
+    label: "Auf der Webseite",
+    help: `Diese Texte stehen auf der Startseite und unter /bewertungen, sobald es mindestens ${MIN_PUBLIC_REVIEWS} Rückmeldungen gibt (der Durchschnitt zählt immer alle Sterne).`,
   },
 ];
+
+const inTab = (r: FeedbackListItem, tab: Tab) =>
+  tab === "kritik"
+    ? isCritical(r)
+    : tab === "pruefen"
+      ? r.publicOk && !r.publicApproved && !r.textsCleared
+      : tab === "webseite"
+        ? r.publicApproved
+        : true;
 
 function Stars({ n }: { n: number }) {
   return (
@@ -77,6 +98,32 @@ function Page() {
   const [tab, setTab] = useState<Tab>("alle");
   const [courseId, setCourseId] = useState("");
   const [search, setSearch] = useState("");
+  const queryClient = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const [ask, setAsk] = useState<{ r: FeedbackListItem; action: "approve" | "withdraw" } | null>(
+    null,
+  );
+
+  async function act(r: FeedbackListItem, action: "approve" | "unapprove" | "withdraw") {
+    setBusy(true);
+    try {
+      await setFeedbackPublication({ data: { id: r.id, action } });
+      const who = r.publicName ?? r.childName;
+      toast.success(
+        action === "approve"
+          ? `Text von ${who} steht jetzt auf der Webseite, keine Mail verschickt.`
+          : action === "unapprove"
+            ? `Text von ${who} von der Webseite genommen.`
+            : `Widerruf von ${who} eingetragen, Text von der Webseite entfernt.`,
+      );
+      setAsk(null);
+      await queryClient.invalidateQueries({ queryKey: ["admin-feedback"] });
+    } catch (e) {
+      toast.error((e as Error).message || "Das hat nicht geklappt.");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   const courses = useMemo(() => {
     const map = new Map<
@@ -96,11 +143,12 @@ function Page() {
   const counts: Record<Tab, number> = {
     alle: inCourse.length,
     kritik: inCourse.filter(isCritical).length,
-    webseite: inCourse.filter((r) => r.publicOk).length,
+    pruefen: inCourse.filter((r) => inTab(r, "pruefen")).length,
+    webseite: inCourse.filter((r) => r.publicApproved).length,
   };
   const q = search.trim().toLowerCase();
   const shown = inCourse
-    .filter((r) => (tab === "kritik" ? isCritical(r) : tab === "webseite" ? r.publicOk : true))
+    .filter((r) => inTab(r, tab))
     .filter(
       (r) =>
         !q ||
@@ -140,7 +188,7 @@ function Page() {
         <Card>
           <CardContent className="pt-6">
             <div className="text-3xl font-bold text-primary-deep">{counts.webseite}</div>
-            <div className="text-sm text-muted-foreground">für die Webseite freigegeben</div>
+            <div className="text-sm text-muted-foreground">Texte auf der Webseite</div>
           </CardContent>
         </Card>
       </div>
@@ -239,8 +287,41 @@ function Page() {
                       (r.liked ?? <span className="text-muted-foreground">–</span>)
                     )}
                     {r.publicOk && (
-                      <div className="mt-1">
-                        <Badge variant="outline">Webseite: {r.publicName ?? "ohne Namen"}</Badge>
+                      <div className="mt-2 space-y-2">
+                        <Badge variant={r.publicApproved ? "default" : "outline"}>
+                          {r.publicApproved
+                            ? "Auf der Webseite"
+                            : "Freigegeben, noch nicht geprüft"}
+                          : {r.publicName ?? "ohne Namen"}
+                        </Badge>
+                        <div className="flex flex-wrap gap-2">
+                          {r.publicApproved ? (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              disabled={busy}
+                              onClick={() => act(r, "unapprove")}
+                            >
+                              Von der Webseite nehmen
+                            </Button>
+                          ) : (
+                            <Button
+                              size="sm"
+                              disabled={busy}
+                              onClick={() => setAsk({ r, action: "approve" })}
+                            >
+                              Auf der Webseite zeigen
+                            </Button>
+                          )}
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            disabled={busy}
+                            onClick={() => setAsk({ r, action: "withdraw" })}
+                          >
+                            Widerruf eintragen
+                          </Button>
+                        </div>
                       </div>
                     )}
                   </TableCell>
@@ -256,6 +337,40 @@ function Page() {
             </TableBody>
           </Table>
         </div>
+      )}
+
+      {ask && (
+        <ConfirmActionDialog
+          title={ask.action === "approve" ? "Text auf der Webseite zeigen" : "Widerruf eintragen"}
+          confirmLabel={ask.action === "approve" ? "Auf der Webseite zeigen" : "Widerruf eintragen"}
+          destructive={ask.action === "withdraw"}
+          busy={busy}
+          onClose={() => setAsk(null)}
+          onConfirm={() => act(ask.r, ask.action)}
+          consequence={
+            ask.action === "approve" ? (
+              <>
+                <p>
+                  Dieser Text erscheint mit dem Namen{" "}
+                  <strong>{ask.r.publicName ?? "Eine Familie"}</strong> auf der Startseite und unter
+                  /bewertungen, sobald es mindestens {MIN_PUBLIC_REVIEWS} Rückmeldungen gibt:
+                </p>
+                <blockquote className="my-2 border-l-2 pl-3 italic">„{ask.r.liked}“</blockquote>
+                <p>
+                  Bitte vorher prüfen: keine Namen von Kindern oder Trainer:innen, nichts
+                  Unpassendes. Es geht keine Mail raus. Rückgängig mit „Von der Webseite nehmen“.
+                </p>
+              </>
+            ) : (
+              <p>
+                Die Familie hat ihre Erlaubnis zurückgenommen. Der Text verschwindet von der
+                Webseite, Name und Erlaubnis werden entfernt; die Sterne zählen weiter im
+                Durchschnitt. Es geht keine Mail raus. Rückgängig machen kann das nur die Familie
+                über ihren Link.
+              </p>
+            )
+          }
+        />
       )}
     </div>
   );
