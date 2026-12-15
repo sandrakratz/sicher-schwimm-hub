@@ -22,6 +22,13 @@ type Suggestion = {
   terms: Array<{ starts_on: string | null; schedule: string | null; location: string | null }>;
 };
 
+/** Nur der Vorname (alles ohne das letzte Wort), z. B. „Anna Lena Beispiel“ → „Anna Lena“. */
+export function childFirstName(name: string | null | undefined): string {
+  const parts = (name ?? "").trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return "Ihr Kind";
+  return parts.length > 1 ? parts.slice(0, -1).join(" ") : parts[0];
+}
+
 interface Props {
   parent_name?: string | null;
   child_name?: string | null;
@@ -56,7 +63,7 @@ const buttonOutline = {
 
 const Email = (p: Props) => {
   const base = p.site_base_url || "https://sicher-schwimmen.com";
-  const child = p.child_name || "Ihr Kind";
+  const child = childFirstName(p.child_name);
   const suggestions = p.suggestions ?? [];
   const bookable = suggestions.filter((s) => s.terms.length);
   const waitlistOnly = !bookable.length && suggestions.some((s) => s.waitlist);
@@ -202,7 +209,7 @@ export const template = {
   subject: (d: Record<string, any>) =>
     d.adult
       ? "Danke für Ihre Teilnahme – wie geht es weiter?"
-      : `Danke für den Kurs – wie geht es für ${d.child_name || "Ihr Kind"} weiter?`,
+      : `Danke für den Kurs – wie geht es für ${childFirstName(d.child_name)} weiter?`,
   displayName: "Abschlussmail nach Kursende (Folgekurs)",
   previewData: {
     parent_name: "Erika Beispiel",
