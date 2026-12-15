@@ -180,3 +180,14 @@ describe("followupOldestDay", () => {
     expect(followupOldestDay("2026-09-01")).toBe("2026-09-01");
   });
 });
+
+describe("childFirstName (Abschlussmail)", () => {
+  test("lässt nur den Nachnamen weg", async () => {
+    const { childFirstName } = await import("./email-templates/course-followup");
+    expect(childFirstName("Max Beispiel")).toBe("Max");
+    expect(childFirstName("Anna Lena  Beispiel ")).toBe("Anna Lena");
+    expect(childFirstName("Max")).toBe("Max");
+    expect(childFirstName(null)).toBe("Ihr Kind");
+    expect(childFirstName("  ")).toBe("Ihr Kind");
+  });
+});
