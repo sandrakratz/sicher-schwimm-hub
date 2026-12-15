@@ -7,8 +7,8 @@ import { FOLLOWUP_DAYS_AFTER, FOLLOWUP_LAST_DAY, followupOldestDay } from "@/lib
  * Rückmeldung (/rueckmeldung, danach Google-Bewertung). Geht 3 Tage nach dem letzten Termin an jede bestätigte Buchung, einmal je Kind
  * und Kurs, und wird bis Tag 10 nachgeholt. Zur Einführung einmalig auch für Kurse, die seit
  * FOLLOWUP_BACKLOG_SINCE geendet haben (verteilt auf mehrere Tage, ältere zuerst).
- * Nicht für: Kurse mit „keine Abschlussmail“ (courses.followup_mail_off), abgesagte Kurse (archiviert),
- * Adressen mit Widerspruch (marketing_optouts) oder auf der Sperrliste.
+ * Nicht für: Kurse mit „keine Abschlussmail“ (courses.followup_mail_off), abgesagte Kurse (alle Kinder
+ * abgemeldet, also keine bestätigte Buchung), Adressen mit Widerspruch (marketing_optouts) oder auf der Sperrliste.
  *
  * Höchstzahl Mails pro Aufruf wegen der Cloudflare-Grenze von ca. 50 Abfragen nach außen: fest ca. 11
  * (Kurse, Teilnehmer, Protokoll, Widerspruch, Sperrliste, Familie, Warteliste, Angebote), je Mail 2,
@@ -70,7 +70,8 @@ export const Route = createFileRoute("/api/public/hooks/course-followup")({
           )
           .gte("ends_on", oldest)
           .lte("ends_on", addDays(today, 60))
-          .is("archived_at", null)
+          // Archivierte Kurse gehören dazu: Beendete Kurse werden von Hand archiviert. Abgesagte
+          // Kurse fallen trotzdem raus, weil dort keine bestätigte Buchung mehr übrig ist.
           .eq("followup_mail_off" as never, false as never);
         if (error) return json({ error: error.message }, 500);
         const ended = ((courses ?? []) as unknown as CourseRow[]).filter((c) => {
