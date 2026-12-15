@@ -305,11 +305,13 @@ export function buildCandidates(
     if (!started.length) continue;
     const last = started[started.length - 1]!;
 
-    // Einstufung: beste erfasste Prüfung, sonst Angabe der Eltern aus der Anfrage
+    // Einstufung: beste bestandene Prüfung, sonst Angabe der Eltern aus der Anfrage.
+    // `exam_level` allein heißt nur „an dieser Prüfung wird gearbeitet“; bestanden ist sie erst mit
+    // goal_reached = true (wie in der Abzeichen-Auswertung, reports.ts).
     let level: SwimLevel = 0;
     let levelSource: Candidate["levelSource"] = "nicht erfasst";
     for (const r of list) {
-      const fromExam = r.exam_level ? (EXAM_RANK[r.exam_level] ?? 0) : 0;
+      const fromExam = r.exam_level && r.goal_reached === true ? (EXAM_RANK[r.exam_level] ?? 0) : 0;
       const fromBadge = r.goal_reached === false ? 0 : levelFromText(r.badge);
       const v = Math.max(fromExam, fromBadge) as SwimLevel;
       if (v > level) {
