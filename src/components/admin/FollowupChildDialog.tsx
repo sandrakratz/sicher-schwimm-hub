@@ -27,20 +27,24 @@ import { getFamilyOverview } from "@/lib/family.functions";
 import { placeFollowupChild } from "@/lib/followup-booking.functions";
 import { formatDateBerlin } from "@/lib/format";
 import { beltLabel } from "@/lib/belt";
-import { LEVEL_LABEL, NEXT_PROGRAM, type Candidate } from "@/lib/follow-up-candidates";
-import { NativeSelect } from "@/components/ui/native-select";
+import {
+  LEVEL_LABEL,
+  loadInfo,
+  NEXT_PROGRAM,
+  type Candidate,
+  type CourseLoad,
+} from "@/lib/follow-up-candidates";
+import { CourseLoadBar } from "@/components/admin/CourseLoadBar";
 
-export type CourseOption = {
+export type CourseOption = CourseLoad & {
   id: string;
   name: string;
   starts_on: string;
   ends_on: string | null;
   schedule: string | null;
-  free: number | null;
+  /** Kursname plus Name und Kurzname des Kursangebots, zum Abgleich mit `NEXT_PROGRAM` */
+  matchText: string;
 };
-
-/** Welche Kurse zur Gruppe passen (Kursname), damit sie in der Auswahl oben stehen. */
-const FITS = NEXT_PROGRAM;
 
 type Pending = { mode: "offer" | "book"; course: CourseOption };
 
@@ -60,7 +64,7 @@ export function FollowupChildDialog({
   /** Nach erfolgreichem Anbieten/Buchen: Liste neu laden */
   onDone: () => void;
 }) {
-  const [courseId, setCourseId] = useState("");
+  const [showOthers, setShowOthers] = useState(false);
   const [pending, setPending] = useState<Pending | null>(null);
 
   const overview = useQuery({
@@ -105,14 +109,55 @@ export function FollowupChildDialog({
   });
 
   if (!candidate) return null;
-  const fits = courses.filter((c) => FITS[candidate.group].test(c.name));
-  const others = courses.filter((c) => !FITS[candidate.group].test(c.name));
-  const chosen = courses.find((c) => c.id === courseId) ?? null;
-  const canAct = !!candidate.email && !!chosen && !place.isPending;
-  const label = (c: CourseOption) =>
-    `${c.name} · ab ${formatDateBerlin(c.starts_on)}${
-      c.free == null ? "" : c.free > 0 ? ` · ${c.free} frei` : " · ausgebucht"
-    }`;
+  const fit = NEXT_PROGRAM[candidate.group];
+  const fits = courses.filter((c) => fit.test(c.matchText));
+  const others = courses.filter((c) => !fit.test(c.matchText));
+
+  const courseRow = (c: CourseOption) => {
+    const full = loadInfo(c).free === 0;
+    const canAct = !!candidate.email && !full && !place.isPending;
+    return (
+      <li
+        key={c.id}
+        className="grid grid-cols-[minmax(0,1fr)_12rem_auto] items-center gap-3 border-t border-border py-2"
+      >
+        <div>
+          <Link
+            to="/admin/kurs/$courseId"
+            params={{ courseId: c.id }}
+            className="font-medium text-primary underline-offset-2 hover:underline"
+          >
+            {c.name}
+          </Link>
+          <div className="text-xs text-muted-foreground">
+            ab {formatDateBerlin(c.starts_on)}
+            {c.schedule ? ` · ${c.schedule}` : ""}
+          </div>
+        </div>
+        <CourseLoadBar load={c} />
+        <div className="flex flex-col items-end gap-1">
+          <div className="flex gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={!canAct}
+              onClick={() => setPending({ mode: "offer", course: c })}
+            >
+              Platz anbieten
+            </Button>
+            <Button
+              size="sm"
+              disabled={!canAct}
+              onClick={() => setPending({ mode: "book", course: c })}
+            >
+              Direkt zubuchen
+            </Button>
+          </div>
+          {full && <span className="text-xs text-muted-foreground">Kurs ist voll.</span>}
+        </div>
+      </li>
+    );
+  };
 
   return (
     <>
@@ -143,6 +188,7 @@ export function FollowupChildDialog({
               )}
               {candidate.contactOk == null && <Badge variant="outline">Kontakt unbekannt</Badge>}
               {candidate.onWaitlist && <Badge variant="outline">auf Warteliste</Badge>}
+              <FollowupStatusBadge candidate={candidate} />
               {overview.data?.blocked && <Badge variant="destructive">Auf der Sperrliste</Badge>}
             </div>
 
@@ -162,59 +208,41 @@ export function FollowupChildDialog({
               <h3 className="font-semibold">Kursplatz für den Folgekurs</h3>
               <p className="text-muted-foreground">
                 Erst mit den Eltern sprechen. „Platz anbieten“ schickt ihnen die übliche E-Mail mit
-                Zusage-Link. „Direkt zubuchen“ bucht verbindlich und verschickt sofort die
-                Buchungsbestätigung mit Zahlungsfrist. Die Rechnungsadresse wird aus der früheren
-                Buchung (sonst der Mitgliedschaft) übernommen.
+                Zusage-Link und hält den Platz bis zum Ende der Frist frei (gelb im Balken). „Direkt
+                zubuchen“ bucht verbindlich und verschickt sofort die Buchungsbestätigung mit
+                Zahlungsfrist. Die Rechnungsadresse wird aus der früheren Buchung (sonst der
+                Mitgliedschaft) übernommen.
               </p>
-              <NativeSelect
-                className="w-full"
-                value={courseId}
-                onChange={(e) => setCourseId(e.target.value)}
-                aria-label="Folgekurs wählen"
-              >
-                <option value="">Kurs wählen …</option>
-                {fits.length > 0 && (
-                  <optgroup label="Passend zum Stand des Kindes">
-                    {fits.map((c) => (
-                      <option key={c.id} value={c.id} disabled={c.free != null && c.free <= 0}>
-                        {label(c)}
-                      </option>
-                    ))}
-                  </optgroup>
-                )}
-                {others.length > 0 && (
-                  <optgroup label="Weitere kommende Kurse">
-                    {others.map((c) => (
-                      <option key={c.id} value={c.id} disabled={c.free != null && c.free <= 0}>
-                        {label(c)}
-                      </option>
-                    ))}
-                  </optgroup>
-                )}
-              </NativeSelect>
-              {chosen?.schedule && (
-                <p className="text-xs text-muted-foreground">Termine: {chosen.schedule}</p>
-              )}
+              <FollowupStatusText candidate={candidate} />
               {!candidate.email && (
                 <p className="text-destructive">
                   Ohne E-Mail-Adresse der Eltern ist weder Angebot noch Buchung möglich.
                 </p>
               )}
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  variant="outline"
-                  disabled={!canAct}
-                  onClick={() => chosen && setPending({ mode: "offer", course: chosen })}
-                >
-                  Platz anbieten
-                </Button>
-                <Button
-                  disabled={!canAct}
-                  onClick={() => chosen && setPending({ mode: "book", course: chosen })}
-                >
-                  Direkt zubuchen
-                </Button>
+              <div>
+                <h4 className="text-xs font-semibold uppercase text-muted-foreground">
+                  Passend zum Stand des Kindes
+                </h4>
+                {fits.length ? (
+                  <ul>{fits.map(courseRow)}</ul>
+                ) : (
+                  <p className="py-2 text-muted-foreground">Keine passenden kommenden Kurse.</p>
+                )}
               </div>
+              {others.length > 0 && (
+                <div>
+                  <Button
+                    variant="link"
+                    className="h-auto p-0"
+                    onClick={() => setShowOthers((v) => !v)}
+                  >
+                    {showOthers
+                      ? "Weitere kommende Kurse ausblenden"
+                      : `Weitere kommende Kurse anzeigen (${others.length})`}
+                  </Button>
+                  {showOthers && <ul>{others.map(courseRow)}</ul>}
+                </div>
+              )}
             </section>
 
             <section className="space-y-2">
@@ -280,4 +308,36 @@ export function FollowupChildDialog({
       </AlertDialog>
     </>
   );
+}
+
+/** Folgekurs-Status als Abzeichen (Liste und Fenster). */
+export function FollowupStatusBadge({ candidate }: { candidate: Candidate }) {
+  if (candidate.status === "gebucht")
+    return <Badge className="bg-primary/15 text-primary hover:bg-primary/15">Gebucht</Badge>;
+  if (candidate.status === "angebot")
+    return (
+      <Badge className="bg-warning/30 text-warning-foreground hover:bg-warning/30">
+        Angebot gesendet
+      </Badge>
+    );
+  return <Badge variant="outline">Noch offen</Badge>;
+}
+
+/** Ein Satz zum Folgekurs-Status, z. B. „Angebot läuft: …, Antwort bis 22.12.2026“. */
+export function FollowupStatusText({ candidate }: { candidate: Candidate }) {
+  if (candidate.nextCourse)
+    return (
+      <p>
+        Schon gebucht: {candidate.nextCourse.name} ab{" "}
+        {formatDateBerlin(candidate.nextCourse.starts_on)}
+      </p>
+    );
+  if (candidate.offer)
+    return (
+      <p>
+        Angebot läuft: {candidate.offer.course}, Antwort bis{" "}
+        {formatDateBerlin(candidate.offer.expiresAt)}
+      </p>
+    );
+  return null;
 }
