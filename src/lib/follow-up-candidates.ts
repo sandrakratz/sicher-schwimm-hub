@@ -31,7 +31,15 @@ export type BookingRow = {
   request_level: string | null;
 };
 
-export type WaitingRow = { child_name: string | null; child_dob: string | null };
+/** Wartelisteneintrag: `waiting` = wartet, `offered` = laufendes Platzangebot (Frist noch nicht vorbei). */
+export type WaitingRow = {
+  child_name: string | null;
+  child_dob: string | null;
+  status?: "waiting" | "offered";
+  /** Nur bei `offered`: angebotener Kurs und Frist */
+  offer_course?: string | null;
+  offer_expires_at?: string | null;
+};
 
 export type Group = "wasserzeit" | "schwimmstarter" | "seepferdchen" | "bronze" | "aufbau";
 
@@ -55,6 +63,47 @@ export const NEXT_PROGRAM: Record<Group, RegExp> = {
   bronze: /bronze|aufbau/i,
   aufbau: /aufbau|bronze|silber|gold/i,
 };
+
+/**
+ * Stufen der Übersicht „Folgekurse“ (Vorstand 15.12.2026). Bronze und Aufbau bleiben intern getrennt,
+ * weil die Abschlussmail je nach Abzeichen andere Kurse vorschlägt; angezeigt werden sie zusammen.
+ */
+export type Stage = "wasserzeit" | "schwimmstarter" | "seepferdchen" | "fortgeschrittene";
+
+export const STAGES: Stage[] = ["wasserzeit", "schwimmstarter", "seepferdchen", "fortgeschrittene"];
+
+export const STAGE_LABEL: Record<Stage, string> = {
+  wasserzeit: "Wasserzeit",
+  schwimmstarter: "Schwimmstarter",
+  seepferdchen: "Seepferdchen",
+  fortgeschrittene: "Abzeichenkurs Fortgeschrittene",
+};
+
+export const STAGE_OF: Record<Group, Stage> = {
+  wasserzeit: "wasserzeit",
+  schwimmstarter: "schwimmstarter",
+  seepferdchen: "seepferdchen",
+  bronze: "fortgeschrittene",
+  aufbau: "fortgeschrittene",
+};
+
+/** Kurse, die für die Kinder einer Stufe als Nächstes in Frage kommen. */
+export const STAGE_NEXT: Record<Stage, RegExp> = {
+  wasserzeit: NEXT_PROGRAM.wasserzeit,
+  schwimmstarter: NEXT_PROGRAM.schwimmstarter,
+  seepferdchen: NEXT_PROGRAM.seepferdchen,
+  fortgeschrittene: NEXT_PROGRAM.aufbau,
+};
+
+/** Auslastung eines Kurses: bestätigte Buchungen, laufende Angebote, Kontingent (null = ohne Grenze). */
+export type CourseLoad = { booked: number; reserved: number; capacity: number | null };
+
+/** Freie Plätze (null = ohne Grenze) und um wie viele der Kurs überbucht ist. Wie `freeSlots` im Server. */
+export function loadInfo(l: CourseLoad): { free: number | null; over: number } {
+  if (l.capacity == null) return { free: null, over: 0 };
+  const taken = l.booked + l.reserved;
+  return { free: Math.max(0, l.capacity - taken), over: Math.max(0, taken - l.capacity) };
+}
 
 /** Zeile aus `course_participants` mit dieser Auswahl → `BookingRow`. */
 export const BOOKING_ROW_SELECT =
@@ -120,6 +169,12 @@ export type Candidate = {
   /** Kurs ist schon vorbei oder läuft noch (Ergebnis dann ggf. noch offen) */
   phase: "beendet" | "läuft";
   onWaitlist: boolean;
+  /** Folgekurs: noch offen, Platzangebot läuft, oder ein später beginnender Kurs ist gebucht */
+  status: "offen" | "angebot" | "gebucht";
+  /** Bei „gebucht“: der nächste gebuchte Kurs */
+  nextCourse: { name: string; starts_on: string } | null;
+  /** Bei „angebot“: angebotener Kurs und Frist */
+  offer: { course: string; expiresAt: string } | null;
   courses: string[];
   /** Alle bisherigen Buchungen (ohne Storno) in zeitlicher Reihenfolge */
   history: {
@@ -192,10 +247,9 @@ export function ageOn(dob: string | null, today: string): number | null {
 }
 
 /**
- * Gruppiert Buchungen je Kind (Name + Geburtsdatum) und liefert nur Kinder,
- * - die bei uns einen Kurs hatten oder gerade haben (nicht storniert),
- * - und noch keinen später beginnenden Kurs gebucht haben.
- * Gebucht = Zeile mit Status „confirmed“; Warteliste wird nur als Hinweis gezeigt.
+ * Gruppiert Buchungen je Kind (Name + Geburtsdatum) und liefert alle Kinder, die bei uns einen Kurs
+ * hatten oder gerade haben (nicht storniert). Wer schon einen später beginnenden Kurs hat, kommt mit
+ * Status „gebucht“; ein laufendes Platzangebot ergibt „angebot“. Wartende Einträge sind nur ein Hinweis.
  */
 export function buildCandidates(
   rows: BookingRow[],
@@ -223,12 +277,24 @@ export function buildCandidates(
     byKid.set(k, [...(byKid.get(k) ?? []), r]);
   }
 
-  const waitKeys = new Set(waiting.map((w) => kidKey(w.child_name, w.child_dob)));
+  const waitKeys = new Set(
+    waiting
+      .filter((w) => (w.status ?? "waiting") === "waiting")
+      .map((w) => kidKey(w.child_name, w.child_dob)),
+  );
+  const offers = new Map<string, { course: string; expiresAt: string }>();
+  for (const w of waiting)
+    if (w.status === "offered")
+      offers.set(kidKey(w.child_name, w.child_dob), {
+        course: w.offer_course ?? "—",
+        expiresAt: w.offer_expires_at ?? "",
+      });
 
   const out: Candidate[] = [];
   for (const [key, list] of byKid) {
     list.sort((a, b) => (a.starts_on ?? "").localeCompare(b.starts_on ?? ""));
-    if (list.some((r) => (r.starts_on ?? "") > today)) continue; // Folgekurs schon gebucht
+    const later = list.find((r) => (r.starts_on ?? "") > today); // Folgekurs schon gebucht
+    const offer = later ? null : (offers.get(key) ?? null);
     const started = list.filter((r) => (r.starts_on ?? "") <= today);
     if (!started.length) continue;
     const last = started[started.length - 1]!;
@@ -255,7 +321,8 @@ export function buildCandidates(
       }
     }
 
-    // Wasserzeit/Schwimmstarter haben keine Prüfung; dort zählt der Gurt-Stand.
+    // Wasserzeit/Schwimmstarter haben keine Prüfung; dort zählt der Gurt-Stand. Wer im Aufbau- bzw.
+    // Bronzekurs ist, hat das Seepferdchen schon, auch wenn die Prüfung noch nicht eingetragen ist.
     const stage: Group | null =
       level >= 2
         ? null
@@ -263,7 +330,9 @@ export function buildCandidates(
           ? "wasserzeit"
           : /schwimmstarter/i.test(last.course_name)
             ? "schwimmstarter"
-            : null;
+            : /aufbau|bronze|silber|gold|fortgeschritt/i.test(last.course_name)
+              ? "bronze"
+              : null;
     const group: Group = stage ?? (level >= 3 ? "aufbau" : level === 2 ? "bronze" : "seepferdchen");
     const belt = [...started].reverse().find((r) => r.belt_blocks != null)?.belt_blocks ?? null;
     const contact = list.find((r) => r.participant_email) ?? list[0]!;
@@ -285,6 +354,9 @@ export function buildCandidates(
       lastEnd: last.ends_on ?? "",
       phase: (last.ends_on ?? "") < today ? "beendet" : "läuft",
       onWaitlist: waitKeys.has(key),
+      status: later ? "gebucht" : offer ? "angebot" : "offen",
+      nextCourse: later ? { name: later.course_name, starts_on: later.starts_on ?? "" } : null,
+      offer,
       courses: list.map((r) => r.course_name),
       history: list.map((r) => ({
         id: r.id,
