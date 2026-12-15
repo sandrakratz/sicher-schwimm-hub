@@ -100,3 +100,6 @@ $$;
 
 revoke all on function public.book_course_seat(uuid, jsonb, uuid, text) from public;
 grant execute on function public.book_course_seat(uuid, jsonb, uuid, text) to service_role;
+-- Supabase vergibt EXECUTE für neue Funktionen an anon/authenticated; „from public“ reicht nicht.
+-- Die Funktion ist nur für den Server gedacht (service_role, booking-seat.server.ts).
+revoke execute on function public.book_course_seat(uuid, jsonb, uuid, text) from anon, authenticated;
