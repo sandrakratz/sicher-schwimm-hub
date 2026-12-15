@@ -123,6 +123,31 @@ describe("Schreibweisen", () => {
 });
 
 describe("Stufen", () => {
+  test("angelegte, aber nicht bestandene Prüfung zählt nicht als Abzeichen", () => {
+    const earlier = { starts_on: "2026-09-01", ends_on: "2026-10-01" };
+    const [open] = buildCandidates(
+      [
+        row({ ...earlier, exam_level: "seepferdchen", goal_reached: null }),
+        row({ id: "r2", course_name: "Schwimmabzeichen Seepferdchen" }),
+      ],
+      [],
+      TODAY,
+    );
+    expect(open?.level).toBe(0);
+    expect(STAGE_OF[open!.group]).toBe("seepferdchen");
+
+    const [passed] = buildCandidates(
+      [
+        row({ ...earlier, exam_level: "seepferdchen", goal_reached: true }),
+        row({ id: "r2", course_name: "Schwimmabzeichen Bronze" }),
+      ],
+      [],
+      TODAY,
+    );
+    expect(passed?.level).toBe(2);
+    expect(STAGE_OF[passed!.group]).toBe("fortgeschrittene");
+  });
+
   test("im Aufbaukurs ohne eingetragene Prüfung: Fortgeschrittene, nicht Seepferdchen", () => {
     const [aufbau] = buildCandidates(
       [row({ course_name: "Schwimmabzeichen Aufbaukurs (Bronze, Silber, Gold)" })],
