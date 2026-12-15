@@ -196,7 +196,7 @@ function Home() {
             {
               icon: Heart,
               title: "Familienorientiert",
-              text: "Vom Säuglingsschwimmen bis zur Familienkarte – wir begleiten alle Altersgruppen.",
+              text: "Vom Eltern-Kind-Kurs über Seepferdchen und Bronze bis zum Erwachsenen- und Mitgliederschwimmen – wir begleiten alle Altersgruppen.",
             },
           ].map((f) => (
             <Card
