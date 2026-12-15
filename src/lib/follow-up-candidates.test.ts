@@ -93,6 +93,35 @@ describe("buildCandidates: Folgekurs-Status", () => {
   });
 });
 
+describe("Schreibweisen", () => {
+  test("dasselbe Kind mit zwei Schreibweisen: ein Eintrag, beide Schlüssel als aliases", () => {
+    const list = buildCandidates(
+      [
+        row({ participant_name: "Paul Koßmann", starts_on: "2026-05-01", ends_on: "2026-07-01" }),
+        row({ id: "r2", participant_name: "Paul Kossmann" }),
+      ],
+      [],
+      TODAY,
+    );
+    expect(list).toHaveLength(1);
+    expect(list[0]!.aliases.sort()).toEqual(["paul kossmann|2020-05-01"]);
+    const spaced = buildCandidates(
+      [
+        row({ participant_name: "Paul Kosman", starts_on: "2026-05-01", ends_on: "2026-07-01" }),
+        row({ id: "r2", participant_name: "Paul Kossmann" }),
+      ],
+      [],
+      TODAY,
+    );
+    expect(spaced).toHaveLength(1);
+    expect(spaced[0]!.aliases).toContain(spaced[0]!.key);
+    expect(spaced[0]!.aliases.sort()).toEqual([
+      "paul kosman|2020-05-01",
+      "paul kossmann|2020-05-01",
+    ]);
+  });
+});
+
 describe("Stufen", () => {
   test("im Aufbaukurs ohne eingetragene Prüfung: Fortgeschrittene, nicht Seepferdchen", () => {
     const [aufbau] = buildCandidates(

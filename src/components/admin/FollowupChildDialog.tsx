@@ -35,6 +35,8 @@ import {
   type CourseLoad,
 } from "@/lib/follow-up-candidates";
 import { CourseLoadBar } from "@/components/admin/CourseLoadBar";
+import { FollowupNoteEditor } from "@/components/admin/FollowupNoteEditor";
+import type { FollowupNote } from "@/lib/followup-notes.functions";
 
 export type CourseOption = CourseLoad & {
   id: string;
@@ -55,11 +57,16 @@ type Pending = { mode: "offer" | "book"; course: CourseOption };
 export function FollowupChildDialog({
   candidate,
   courses,
+  note,
+  onNoteSaved,
   onClose,
   onDone,
 }: {
   candidate: Candidate | null;
   courses: CourseOption[];
+  /** Notiz zu diesem Kind (null = keine) */
+  note: FollowupNote | null;
+  onNoteSaved: (note: FollowupNote | null) => void;
   onClose: () => void;
   /** Nach erfolgreichem Anbieten/Buchen: Liste neu laden */
   onDone: () => void;
@@ -191,6 +198,13 @@ export function FollowupChildDialog({
               <FollowupStatusBadge candidate={candidate} />
               {overview.data?.blocked && <Badge variant="destructive">Auf der Sperrliste</Badge>}
             </div>
+
+            <FollowupNoteEditor
+              key={candidate.key}
+              candidate={candidate}
+              note={note}
+              onSaved={onNoteSaved}
+            />
 
             <section className="space-y-1">
               <h3 className="font-semibold">Kurse bei uns</h3>

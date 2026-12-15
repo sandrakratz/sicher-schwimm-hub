@@ -151,7 +151,10 @@ export function toBookingRow(r: BookingRowRaw): BookingRow {
 }
 
 export type Candidate = {
+  /** Name (klein, ohne Akzente) | Geburtsdatum; auch Schlüssel der Notiz (`followup_notes.child_key`) */
   key: string;
+  /** Alle Schreibweisen desselben Kindes als Schlüssel (enthält `key`) */
+  aliases: string[];
   name: string;
   dob: string | null;
   age: number | null;
@@ -259,14 +262,17 @@ export function buildCandidates(
   // Dasselbe Kind kann mit leicht anderer Schreibweise gebucht sein (Koßmann/Kossmann, Goschnik/Goschnick):
   // gleiches Geburtsdatum und fast gleicher Name gelten als dasselbe Kind.
   const known: { key: string; name: string; dob: string | null }[] = [];
+  // Alle Schreibweisen je Kind (für Notizen, die unter einer anderen Schreibweise gespeichert sind)
+  const aliases = new Map<string, Set<string>>();
   const kidKey = (name: string | null, dob: string | null) => {
     const n = nameKey(name);
+    const exact = `${n}|${dob ?? ""}`;
     const hit = known.find(
       (k) => k.dob === dob && (dob ? editDistance(k.name, n) <= 2 : k.name === n),
     );
-    if (hit) return hit.key;
-    const key = `${n}|${dob ?? ""}`;
-    known.push({ key, name: n, dob });
+    const key = hit?.key ?? exact;
+    if (!hit) known.push({ key, name: n, dob });
+    aliases.set(key, (aliases.get(key) ?? new Set()).add(exact));
     return key;
   };
 
@@ -340,6 +346,7 @@ export function buildCandidates(
 
     out.push({
       key,
+      aliases: [...(aliases.get(key) ?? [key])],
       name: last.participant_name!,
       dob: last.date_of_birth,
       age: ageOn(last.date_of_birth, today),
