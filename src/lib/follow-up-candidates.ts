@@ -23,6 +23,9 @@ export type BookingRow = {
   goal_reached: boolean | null;
   badge: string | null;
   belt_blocks: number | null;
+  /** Mitglied laut Buchung (null = offen) und ob die Verwaltung das bestätigt hat */
+  is_member: boolean | null;
+  member_confirmed: boolean;
   course_name: string;
   starts_on: string | null;
   ends_on: string | null;
@@ -107,7 +110,7 @@ export function loadInfo(l: CourseLoad): { free: number | null; over: number } {
 
 /** Zeile aus `course_participants` mit dieser Auswahl → `BookingRow`. */
 export const BOOKING_ROW_SELECT =
-  "id,participant_name,date_of_birth,participant_email,participant_phone,status,exam_level,goal_reached,badge,belt_blocks,course_id,courses!course_participants_course_id_fkey(name,starts_on,ends_on),course_requests(parent_name,contact_permission,swimming_level)";
+  "id,participant_name,date_of_birth,participant_email,participant_phone,status,exam_level,goal_reached,badge,belt_blocks,is_member,member_confirmed,course_id,courses!course_participants_course_id_fkey(name,starts_on,ends_on),course_requests(parent_name,contact_permission,swimming_level)";
 
 export type BookingRowRaw = {
   id: string;
@@ -120,6 +123,8 @@ export type BookingRowRaw = {
   goal_reached: boolean | null;
   badge: string | null;
   belt_blocks: number | null;
+  is_member: boolean | null;
+  member_confirmed: boolean;
   course_id: string;
   courses: { name: string; starts_on: string | null; ends_on: string | null } | null;
   course_requests: {
@@ -141,6 +146,8 @@ export function toBookingRow(r: BookingRowRaw): BookingRow {
     goal_reached: r.goal_reached,
     badge: r.badge,
     belt_blocks: r.belt_blocks,
+    is_member: r.is_member,
+    member_confirmed: r.member_confirmed,
     course_name: r.courses?.name ?? "—",
     starts_on: r.courses?.starts_on ?? null,
     ends_on: r.courses?.ends_on ?? null,
@@ -149,6 +156,16 @@ export function toBookingRow(r: BookingRowRaw): BookingRow {
     request_level: r.course_requests?.swimming_level ?? null,
   };
 }
+
+/** Mitgliedschaft laut neuester Buchung mit Angabe (Anzeige in Liste, Dialog und Excel). */
+export type MemberState = "bestätigt" | "angegeben" | "nein" | "offen";
+
+export const MEMBER_LABEL: Record<MemberState, string> = {
+  bestätigt: "Mitglied ✓",
+  angegeben: "Mitglied (nicht bestätigt)",
+  nein: "Nicht-Mitglied",
+  offen: "Mitgliedschaft offen",
+};
 
 export type Candidate = {
   /** Name (klein, ohne Akzente) | Geburtsdatum; auch Schlüssel der Notiz (`followup_notes.child_key`) */
@@ -188,6 +205,8 @@ export type Candidate = {
     belt: number | null;
   }[];
   group: Group;
+  /** Mitglied ja (in der Verwaltung bestätigt oder nur angegeben), nein oder offen */
+  member: MemberState;
   /** Klötzchen am Gurt im letzten Kurs mit erfasstem Stand (6 = Anfänger … 0 = ohne Gurt), null = nicht erfasst */
   belt: number | null;
 };
@@ -343,6 +362,15 @@ export function buildCandidates(
               : null;
     const group: Group = stage ?? (level >= 3 ? "aufbau" : level === 2 ? "bronze" : "seepferdchen");
     const belt = [...started].reverse().find((r) => r.belt_blocks != null)?.belt_blocks ?? null;
+    // Mitgliedschaft kann sich ändern: die neueste Buchung mit Angabe zählt
+    const withMember = [...list].reverse().find((r) => r.is_member != null);
+    const member: MemberState = !withMember
+      ? "offen"
+      : !withMember.is_member
+        ? "nein"
+        : withMember.member_confirmed
+          ? "bestätigt"
+          : "angegeben";
     const contact = list.find((r) => r.participant_email) ?? list[0]!;
     const permissions = list.map((r) => r.contact_permission).filter((p) => p != null);
 
@@ -376,6 +404,7 @@ export function buildCandidates(
       })),
       group,
       belt,
+      member,
     });
   }
   return out.sort(

@@ -30,6 +30,7 @@ import { beltLabel } from "@/lib/belt";
 import {
   LEVEL_LABEL,
   loadInfo,
+  MEMBER_LABEL,
   NEXT_PROGRAM,
   type Candidate,
   type CourseLoad,
@@ -197,6 +198,7 @@ export function FollowupChildDialog({
             <div className="flex flex-wrap gap-2">
               <Badge variant="secondary">{LEVEL_LABEL[candidate.level]}</Badge>
               <Badge variant="outline">Gurt: {beltLabel(candidate.belt)}</Badge>
+              <MemberBadge candidate={candidate} />
               {candidate.contactOk === true && <Badge>Kontakt erlaubt</Badge>}
               {candidate.contactOk === false && (
                 <Badge variant="destructive">Kontakt nicht erlaubt</Badge>
@@ -366,6 +368,16 @@ export function FollowupStatusBadge({ candidate }: { candidate: Candidate }) {
       </Badge>
     );
   return <Badge variant="outline">Noch offen</Badge>;
+}
+
+/** Mitgliedschaft als Abzeichen (Liste und Fenster), Farben wie in der Teilnehmerliste des Kurses. */
+export function MemberBadge({ candidate }: { candidate: Candidate }) {
+  const label = MEMBER_LABEL[candidate.member];
+  if (candidate.member === "bestätigt")
+    return <Badge className="bg-green-600 hover:bg-green-700">{label}</Badge>;
+  if (candidate.member === "angegeben") return <Badge variant="outline">{label}</Badge>;
+  if (candidate.member === "nein") return <Badge variant="secondary">{label}</Badge>;
+  return <span className="text-xs text-muted-foreground">{label}</span>;
 }
 
 /** Ein Satz zum Folgekurs-Status, z. B. „Angebot läuft: …, Antwort bis 22.12.2026“. */

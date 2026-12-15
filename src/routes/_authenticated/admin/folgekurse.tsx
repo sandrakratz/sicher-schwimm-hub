@@ -17,6 +17,7 @@ import { beltLabel } from "@/lib/belt";
 import {
   FollowupChildDialog,
   FollowupStatusBadge,
+  MemberBadge,
   type CourseOption,
 } from "@/components/admin/FollowupChildDialog";
 import { CourseLoadBar } from "@/components/admin/CourseLoadBar";
@@ -26,6 +27,7 @@ import {
   buildCandidates,
   LEVEL_LABEL,
   loadInfo,
+  MEMBER_LABEL,
   STAGE_LABEL,
   STAGE_NEXT,
   STAGE_OF,
@@ -273,6 +275,7 @@ function Page() {
       ws.columns = [
         { header: "Kind", width: 24 },
         { header: "Alter", width: 7 },
+        { header: "Mitglied", width: 24 },
         { header: "Eltern", width: 24 },
         { header: "E-Mail", width: 32 },
         { header: "Telefon", width: 18 },
@@ -292,6 +295,7 @@ function Page() {
         ws.addRow([
           c.name,
           c.age ?? "",
+          MEMBER_LABEL[c.member],
           c.parent,
           c.email,
           c.phone,
@@ -514,6 +518,9 @@ function Page() {
                     </button>
                     <div className="text-xs text-muted-foreground">
                       {c.age != null ? `${c.age} Jahre` : "Alter unbekannt"}
+                    </div>
+                    <div className="mt-1">
+                      <MemberBadge candidate={c} />
                     </div>
                     {noteFor(c) && (
                       <div
