@@ -94,6 +94,21 @@ describe("buildCandidates: Folgekurs-Status", () => {
 });
 
 describe("Stufen", () => {
+  test("im Aufbaukurs ohne eingetragene Prüfung: Fortgeschrittene, nicht Seepferdchen", () => {
+    const [aufbau] = buildCandidates(
+      [row({ course_name: "Schwimmabzeichen Aufbaukurs (Bronze, Silber, Gold)" })],
+      [],
+      TODAY,
+    );
+    expect(STAGE_OF[aufbau!.group]).toBe("fortgeschrittene");
+    const [seepferdchen] = buildCandidates(
+      [row({ course_name: "Schwimmabzeichen Seepferdchen" })],
+      [],
+      TODAY,
+    );
+    expect(STAGE_OF[seepferdchen!.group]).toBe("seepferdchen");
+  });
+
   test("Bronze und Aufbau sind zusammen „Fortgeschrittene“", () => {
     expect(STAGE_OF.bronze).toBe("fortgeschrittene");
     expect(STAGE_OF.aufbau).toBe("fortgeschrittene");

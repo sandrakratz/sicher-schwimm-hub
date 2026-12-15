@@ -321,7 +321,8 @@ export function buildCandidates(
       }
     }
 
-    // Wasserzeit/Schwimmstarter haben keine Prüfung; dort zählt der Gurt-Stand.
+    // Wasserzeit/Schwimmstarter haben keine Prüfung; dort zählt der Gurt-Stand. Wer im Aufbau- bzw.
+    // Bronzekurs ist, hat das Seepferdchen schon, auch wenn die Prüfung noch nicht eingetragen ist.
     const stage: Group | null =
       level >= 2
         ? null
@@ -329,7 +330,9 @@ export function buildCandidates(
           ? "wasserzeit"
           : /schwimmstarter/i.test(last.course_name)
             ? "schwimmstarter"
-            : null;
+            : /aufbau|bronze|silber|gold|fortgeschritt/i.test(last.course_name)
+              ? "bronze"
+              : null;
     const group: Group = stage ?? (level >= 3 ? "aufbau" : level === 2 ? "bronze" : "seepferdchen");
     const belt = [...started].reverse().find((r) => r.belt_blocks != null)?.belt_blocks ?? null;
     const contact = list.find((r) => r.participant_email) ?? list[0]!;
