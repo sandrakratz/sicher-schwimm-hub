@@ -45,6 +45,7 @@ Im Verwaltungsbereich startet der Eingang ab 10.02.2027 den Probelauf per Knopf 
 | Helfer-Rückmeldungen zu Events | 6 Monate nach dem Event | löschen |
 | Rückmeldung zum Kurs (`course_feedback`): freie Texte ohne Freigabe für die Webseite | 6 Monate nach Abgabe | Texte leeren, Sterne bleiben (täglich im Endpunkt `course-followup`) |
 | Rückmeldung mit Freigabe für die Webseite | bis zum Widerruf der Einwilligung | Text leeren bzw. Freigabe entfernen |
+| Notiz des Vorstands zum Kind in „Folgekurse“ (`followup_notes`) | 6 Monate nach letzter Änderung | löschen (täglich im Endpunkt `course-followup`) |
 | Widerspruch gegen Kursempfehlungen (`marketing_optouts`) | solange die Adresse für Kursmails genutzt wird | behalten, damit der Widerspruch beachtet wird |
 | Rundschreiben im Portal | 2 Jahre nach Versand | löschen |
 | Beendete Mitgliedschaften (samt Volljährigkeits-Bestätigung) | 3 Jahre nach „gültig bis“ | löschen |

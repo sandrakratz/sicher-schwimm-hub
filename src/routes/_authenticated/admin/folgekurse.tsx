@@ -20,6 +20,7 @@ import {
   type CourseOption,
 } from "@/components/admin/FollowupChildDialog";
 import { CourseLoadBar } from "@/components/admin/CourseLoadBar";
+import { listFollowupNotes, type FollowupNote } from "@/lib/followup-notes.functions";
 import {
   BOOKING_ROW_SELECT,
   buildCandidates,
@@ -112,8 +113,25 @@ function Page() {
 
   const [courses, setCourses] = useState<CourseOption[]>([]);
   const [selected, setSelected] = useState<Candidate | null>(null);
+  const [notes, setNotes] = useState<FollowupNote[]>([]);
+
+  /** Notiz eines Kindes, auch wenn sie unter einer anderen Schreibweise gespeichert ist. */
+  const noteFor = (c: Candidate) => notes.find((n) => c.aliases.includes(n.childKey)) ?? null;
+
+  function noteSaved(c: Candidate, saved: FollowupNote | null) {
+    setNotes((prev) => [
+      ...prev.filter((n) => !c.aliases.includes(n.childKey)),
+      ...(saved ? [saved] : []),
+    ]);
+  }
 
   async function load() {
+    // Notizen getrennt laden: ein Fehler dort soll die Übersicht nicht blockieren
+    listFollowupNotes()
+      .then(setNotes)
+      .catch((e) =>
+        toast.error(`Notizen konnten nicht geladen werden: ${e instanceof Error ? e.message : e}`),
+      );
     try {
       const today = todayBerlinIso();
       const now = new Date().toISOString();
@@ -230,9 +248,13 @@ function Page() {
         (!BELT_STAGES.includes(stage) ||
           !maxBelt ||
           (c.belt != null && c.belt <= Number(maxBelt))) &&
-        (!q || `${c.name} ${c.parent} ${c.email} ${c.lastCourse}`.toLowerCase().includes(q)),
+        (!q ||
+          `${c.name} ${c.parent} ${c.email} ${c.lastCourse} ${noteFor(c)?.note ?? ""}`
+            .toLowerCase()
+            .includes(q)),
     );
-  }, [pool, stage, search, onlyOk, maxBelt]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- noteFor hängt nur von notes ab
+  }, [pool, stage, search, onlyOk, maxBelt, notes]);
 
   const visible = useMemo(() => {
     const list = filtered.filter((c) => tab === "alle" || c.status === tab);
@@ -493,6 +515,14 @@ function Page() {
                     <div className="text-xs text-muted-foreground">
                       {c.age != null ? `${c.age} Jahre` : "Alter unbekannt"}
                     </div>
+                    {noteFor(c) && (
+                      <div
+                        className="mt-1 line-clamp-2 max-w-56 text-xs italic text-foreground"
+                        title={noteFor(c)!.note}
+                      >
+                        Notiz: {noteFor(c)!.note}
+                      </div>
+                    )}
                   </TableCell>
                   <TableCell className="p-2">
                     <div>{c.parent || "—"}</div>
@@ -557,6 +587,8 @@ function Page() {
       <FollowupChildDialog
         candidate={selected}
         courses={courses}
+        note={selected ? noteFor(selected) : null}
+        onNoteSaved={(saved) => selected && noteSaved(selected, saved)}
         onClose={() => setSelected(null)}
         onDone={load}
       />

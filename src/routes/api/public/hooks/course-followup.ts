@@ -58,6 +58,16 @@ export const Route = createFileRoute("/api/public/hooks/course-followup")({
           .lt("created_at", textCutoff.toISOString());
         if (clearError) console.error("course_feedback: Texte leeren fehlgeschlagen", clearError);
 
+        // Löschfrist Notizen in „Folgekurse“: 6 Monate nach der letzten Änderung
+        const { FOLLOWUP_NOTE_MONTHS } = await import("@/lib/followup-notes.functions");
+        const noteCutoff = new Date();
+        noteCutoff.setMonth(noteCutoff.getMonth() - FOLLOWUP_NOTE_MONTHS);
+        const { error: noteError } = await (supabaseAdmin as any)
+          .from("followup_notes")
+          .delete()
+          .lt("updated_at", noteCutoff.toISOString());
+        if (noteError) console.error("followup_notes: Löschen fehlgeschlagen", noteError);
+
         const today = todayBerlinIso();
         const newest = addDays(today, -FOLLOWUP_DAYS_AFTER);
         const oldest = followupOldestDay(addDays(today, -FOLLOWUP_LAST_DAY));
