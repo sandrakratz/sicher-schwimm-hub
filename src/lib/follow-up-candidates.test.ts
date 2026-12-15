@@ -22,6 +22,8 @@ function row(over: Partial<BookingRow>): BookingRow {
     goal_reached: null,
     badge: null,
     belt_blocks: null,
+    is_member: null,
+    member_confirmed: false,
     course_name: "Seepferdchen Mi 16:30",
     starts_on: "2026-11-01",
     ends_on: "2027-01-31",
@@ -90,6 +92,26 @@ describe("buildCandidates: Folgekurs-Status", () => {
     );
     expect(c?.status).toBe("gebucht");
     expect(c?.offer).toBeNull();
+  });
+});
+
+describe("Mitgliedschaft", () => {
+  test("ohne Angabe: offen", () => {
+    expect(buildCandidates([row({})], [], TODAY)[0]?.member).toBe("offen");
+  });
+  test("neueste Buchung mit Angabe zählt", () => {
+    const rows = [
+      row({ id: "a", starts_on: "2026-03-01", ends_on: "2026-05-01", is_member: false }),
+      row({ id: "b", is_member: true, member_confirmed: true }),
+    ];
+    expect(buildCandidates(rows, [], TODAY)[0]?.member).toBe("bestätigt");
+  });
+  test("angegeben, aber nicht bestätigt; spätere Buchung ohne Angabe ändert nichts", () => {
+    const rows = [
+      row({ id: "a", starts_on: "2026-03-01", ends_on: "2026-05-01", is_member: true }),
+      row({ id: "b" }),
+    ];
+    expect(buildCandidates(rows, [], TODAY)[0]?.member).toBe("angegeben");
   });
 });
 
