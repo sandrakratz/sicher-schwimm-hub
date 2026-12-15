@@ -50,6 +50,9 @@ export type CourseOption = CourseLoad & {
 
 type Pending = { mode: "offer" | "book"; course: CourseOption };
 
+/** Kein freier Platz mehr (bestätigt + reserviert ≥ Kontingent): Anbieten/Buchen nur als Überbuchung. */
+const isFull = (c: CourseOption) => loadInfo(c).free === 0;
+
 /**
  * Kind aus „Folgekurse“: Verlauf der Familie einsehen und – nach dem Gespräch mit den Eltern –
  * einen Kursplatz anbieten oder direkt zubuchen.
@@ -95,15 +98,17 @@ export function FollowupChildDialog({
           parentEmail: candidate!.email,
           parentPhone: candidate!.phone || null,
           fromCourse: candidate!.lastCourse,
+          overbook: isFull(v.course),
         },
       }),
     onSuccess: (res) => {
+      const over = res.overbooked ? " Der Kurs ist jetzt überbucht." : "";
       toast.success(
         res.mode === "offer"
-          ? `Platzangebot für „${res.courseName}“ verschickt`
+          ? `Platzangebot für „${res.courseName}“ verschickt.${over}`
           : `Verbindlich gebucht: ${res.courseName}. Zahlung bis ${formatDateBerlin(res.paymentDueDate)}${
               res.immediatePayment ? " (Sofortüberweisung)" : ""
-            }. ${res.addressFrom ? "Rechnungsadresse aus den vorhandenen Daten übernommen." : "Achtung: keine Rechnungsadresse hinterlegt."}`,
+            }. ${res.addressFrom ? "Rechnungsadresse aus den vorhandenen Daten übernommen." : "Achtung: keine Rechnungsadresse hinterlegt."}${over}`,
       );
       setPending(null);
       onDone();
@@ -121,8 +126,8 @@ export function FollowupChildDialog({
   const others = courses.filter((c) => !fit.test(c.matchText));
 
   const courseRow = (c: CourseOption) => {
-    const full = loadInfo(c).free === 0;
-    const canAct = !!candidate.email && !full && !place.isPending;
+    const full = isFull(c);
+    const canAct = !!candidate.email && !place.isPending;
     return (
       <li
         key={c.id}
@@ -150,17 +155,20 @@ export function FollowupChildDialog({
               disabled={!canAct}
               onClick={() => setPending({ mode: "offer", course: c })}
             >
-              Platz anbieten
+              {full ? "Anbieten, überbuchen" : "Platz anbieten"}
             </Button>
             <Button
               size="sm"
+              variant={full ? "destructive" : "default"}
               disabled={!canAct}
               onClick={() => setPending({ mode: "book", course: c })}
             >
-              Direkt zubuchen
+              {full ? "Zubuchen, überbuchen" : "Direkt zubuchen"}
             </Button>
           </div>
-          {full && <span className="text-xs text-muted-foreground">Kurs ist voll.</span>}
+          {full && (
+            <span className="text-xs text-muted-foreground">Kurs ist voll, nur mit Rückfrage.</span>
+          )}
         </div>
       </li>
     );
@@ -293,19 +301,38 @@ export function FollowupChildDialog({
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {pending?.mode === "offer" ? "Platz anbieten?" : "Verbindlich zubuchen?"}
+              {pending && isFull(pending.course)
+                ? "Kurs ist voll. Trotzdem überbuchen?"
+                : pending?.mode === "offer"
+                  ? "Platz anbieten?"
+                  : "Verbindlich zubuchen?"}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {pending &&
                 (pending.mode === "offer"
-                  ? `${candidate.name} bekommt einen Platz in „${pending.course.name}“ (ab ${formatDateBerlin(pending.course.starts_on)}) angeboten. Die Eltern (${candidate.email}) erhalten eine E-Mail mit Zusage-Link.`
+                  ? `${candidate.name} bekommt einen Platz in „${pending.course.name}“ (ab ${formatDateBerlin(pending.course.starts_on)}) angeboten. Die Eltern (${candidate.email}) erhalten eine E-Mail mit Zusage-Link. Der Platz ist bis zum Ende der Frist reserviert.`
                   : `${candidate.name} wird sofort verbindlich in „${pending.course.name}“ (ab ${formatDateBerlin(pending.course.starts_on)}) gebucht. Die Eltern (${candidate.email}) erhalten die Buchungsbestätigung mit Zahlungsfrist.`)}
             </AlertDialogDescription>
+            {pending && isFull(pending.course) && (
+              <p className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
+                {pending.course.booked} gebucht und {pending.course.reserved} reserviert bei{" "}
+                {pending.course.capacity} Plätzen. Danach ist der Kurs um{" "}
+                {loadInfo(pending.course).over + 1} überbucht.
+                {pending.mode === "offer"
+                  ? " Sagen die Eltern rechtzeitig zu, bekommen sie den Platz sicher. Rückgängig: Angebot in der Warteliste zurückziehen."
+                  : " Rückgängig: das Kind in der Kursliste aus dem Kurs nehmen."}
+              </p>
+            )}
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={place.isPending}>Abbrechen</AlertDialogCancel>
             <AlertDialogAction
               disabled={place.isPending}
+              className={
+                pending && isFull(pending.course)
+                  ? "bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                  : undefined
+              }
               onClick={(e) => {
                 e.preventDefault();
                 if (pending) place.mutate(pending);
@@ -314,8 +341,12 @@ export function FollowupChildDialog({
               {place.isPending
                 ? "Bitte warten …"
                 : pending?.mode === "offer"
-                  ? "Angebot senden"
-                  : "Jetzt buchen"}
+                  ? isFull(pending.course)
+                    ? "Angebot senden, überbuchen"
+                    : "Angebot senden"
+                  : pending && isFull(pending.course)
+                    ? "Jetzt buchen, überbuchen"
+                    : "Jetzt buchen"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

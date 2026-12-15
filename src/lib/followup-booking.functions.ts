@@ -14,6 +14,8 @@ const inputSchema = z.object({
   parentPhone: z.string().trim().max(40).nullable(),
   /** Kurs, aus dem das Kind kommt – nur für die Notiz am Eintrag */
   fromCourse: z.string().trim().max(200),
+  /** Bewusst überbuchen: bei vollem Kurs nur nach Rückfrage in der Verwaltung (Vorstand 15.12.2026) */
+  overbook: z.boolean().default(false),
 });
 
 type EntryRow = Database["public"]["Tables"]["waitlist_entries"]["Row"];
@@ -50,6 +52,15 @@ export const placeFollowupChild = createServerFn({ method: "POST" })
         "Dieses Kursangebot ist derzeit nicht buchbar – es können keine Plätze angeboten werden",
       );
     }
+
+    // Voller Kurs (bestätigte Buchungen + laufende Angebote): nur bewusst überbuchen
+    const { freeSlots } = await import("@/lib/waitlist.server");
+    const free = await freeSlots(course.id, course.max_participants);
+    const full = free != null && free <= 0;
+    if (full && !data.overbook)
+      throw new Error(
+        "In diesem Kurs ist kein Platz mehr frei. Überbuchen bitte ausdrücklich bestätigen.",
+      );
 
     // Bestehenden wartenden Eintrag dieses Kindes nutzen, sonst neu anlegen
     const { data: waiting } = await supabaseAdmin
@@ -99,17 +110,21 @@ export const placeFollowupChild = createServerFn({ method: "POST" })
 
     try {
       if (data.mode === "offer") {
-        const { offerPlaceManually, freeSlots } = await import("@/lib/waitlist.server");
-        const free = await freeSlots(course.id, course.max_participants);
-        if (free != null && free <= 0) throw new Error("In diesem Kurs ist kein Platz mehr frei");
+        const { offerPlaceManually } = await import("@/lib/waitlist.server");
         await offerPlaceManually(entry, course, program);
         await audit("waitlist.offered", {
           child: entry.child_name,
           email: entry.parent_email,
           course: course.name,
           via: "folgekurse",
+          overbooked: full,
         });
-        return { ok: true as const, mode: "offer" as const, courseName: course.name };
+        return {
+          ok: true as const,
+          mode: "offer" as const,
+          courseName: course.name,
+          overbooked: full,
+        };
       }
       const { bookWaitlistEntry } = await import("@/lib/waitlist-booking.server");
       const booking = await bookWaitlistEntry(entry, course.id, address, "admin");
@@ -118,10 +133,12 @@ export const placeFollowupChild = createServerFn({ method: "POST" })
         email: entry.parent_email,
         course: booking.courseName,
         via: "folgekurse",
+        overbooked: full,
       });
       return {
         ok: true as const,
         mode: "book" as const,
+        overbooked: full,
         courseName: booking.courseName,
         paymentDueDate: booking.paymentDueDate,
         immediatePayment: booking.immediatePayment,
