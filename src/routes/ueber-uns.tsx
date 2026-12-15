@@ -9,6 +9,7 @@ import parentChild from "@/assets/parent-child.jpg";
 import sandraKratzPhoto from "@/assets/sandra-kratz.webp";
 import michaelKratzPhoto from "@/assets/michael-kratz.webp";
 import manuelaScholzOrnowskiPhoto from "@/assets/manuela-scholz-ornowski.webp";
+import { DosbLicenseBadge } from "@/components/DosbLicenseBadge";
 
 export const Route = createFileRoute("/ueber-uns")({
   head: () => ({
@@ -195,6 +196,7 @@ function Page() {
               photo: michaelKratzPhoto,
               objectPosition: "center 20%",
               bio: "Ausgebildete Fachkraft für Bäderbetriebe mit langjähriger Erfahrung im Bäderwesen, in der Arbeit mit Kindern sowie in Schwimmausbildung und Wassergewöhnung.",
+              dosbLicense: true,
             },
             {
               role: "2. Vorsitzende · Kindertagespflegeperson & Fachkraft für Kleinkindpädagogik",
@@ -246,6 +248,7 @@ function Page() {
                 >
                   {p.bio}
                 </p>
+                {"dosbLicense" in p && p.dosbLicense && <DosbLicenseBadge className="mt-5" />}
               </CardContent>
             </Card>
           ))}

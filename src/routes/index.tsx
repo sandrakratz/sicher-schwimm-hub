@@ -23,6 +23,7 @@ import { COURSE_LOCATION } from "@/lib/billing-config";
 import { listCoursePrograms, type CourseProgram } from "@/lib/courses-public.functions";
 import { getPublicReviews } from "@/lib/course-feedback.functions";
 import { ReviewsTeaser } from "@/components/public/Reviews";
+import { DosbLicenseBadge } from "@/components/DosbLicenseBadge";
 import {
   ADULT_COURSE_PRICE_MEMBER,
   ADULT_COURSE_PRICE_NON_MEMBER,
@@ -366,6 +367,7 @@ function Home() {
               </li>
             ))}
           </ul>
+          <DosbLicenseBadge className="mb-8" />
           <Button asChild variant="default" size="lg">
             <Link to="/sicherheit">Mehr zum Kinderschutz</Link>
           </Button>
