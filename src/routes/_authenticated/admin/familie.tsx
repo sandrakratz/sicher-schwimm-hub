@@ -2,7 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useCallback, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Loader2, MessageSquarePlus, ShieldBan } from "lucide-react";
+import { Loader2, Mail, MessageSquarePlus, ShieldBan } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -16,6 +16,7 @@ import { useSubjectAccessExport } from "@/components/admin/familie/useSubjectAcc
 import { ChildCards } from "@/components/admin/familie/ChildCards";
 import { buildFamilyChildren } from "@/components/admin/familie/buildFamilyChildren";
 import { ParentReportDialog } from "@/components/admin/familie/ParentReportDialog";
+import { FamilyMailDialog } from "@/components/admin/familie/FamilyMailDialog";
 import { useFamilyBookings } from "@/components/admin/familie/useFamilyBookings";
 import {
   WAITLIST_QUERY_KEY,
@@ -58,6 +59,7 @@ function FamilyPage() {
 
   const navigate = useNavigate();
   const [blockOpen, setBlockOpen] = useState(false);
+  const [mailOpen, setMailOpen] = useState(false);
   const [report, setReport] = useState<{ child: string | null; concern: Concern | null } | null>(
     null,
   );
@@ -175,6 +177,18 @@ function FamilyPage() {
           <Button onClick={() => setReport({ child: null, concern: null })}>
             <MessageSquarePlus className="h-4 w-4" aria-hidden="true" /> Eltern melden sich …
           </Button>
+          <Button
+            variant="outline"
+            disabled={!data.email}
+            title={
+              data.email
+                ? "Eine E-Mail an die Familie schreiben"
+                : "Keine E-Mail-Adresse bekannt – bitte anrufen"
+            }
+            onClick={() => setMailOpen(true)}
+          >
+            <Mail className="h-4 w-4" aria-hidden="true" /> E-Mail schreiben …
+          </Button>
           <Button asChild variant="outline" size="sm">
             <Link to="/admin/warteliste">Zur Anfrageliste</Link>
           </Button>
@@ -221,6 +235,14 @@ function FamilyPage() {
           />
         </div>
       </div>
+      {mailOpen && data.email && (
+        <FamilyMailDialog
+          email={data.email}
+          parentName={data.parentName}
+          onClose={() => setMailOpen(false)}
+          onSent={onChanged}
+        />
+      )}
       {blockOpen && (
         <ConfirmActionDialog
           title="Familie auf die Sperrliste setzen"

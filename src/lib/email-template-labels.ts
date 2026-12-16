@@ -31,6 +31,7 @@ export const TEMPLATE_LABELS: Record<string, string> = {
   "course-request-reply": "Antwort auf eine Kursanfrage",
   "member-message-notice": "Nachricht vom Vorstand – Hinweis an Mitglied",
   "message-reply": "Antwort auf eine Nachricht",
+  "family-message": "Nachricht an eine Familie (aus der Familienakte)",
   "waitlist-reply": "Rückfrage zu einem Wartelisten-Eintrag",
   "task-assigned": "Vorgang zugewiesen (intern, an das zuständige Vorstandsmitglied)",
   "dienstplan-trainer": "Dienstplan: Einteilung, Änderung oder Ersatzanfrage (an Trainer:in)",
