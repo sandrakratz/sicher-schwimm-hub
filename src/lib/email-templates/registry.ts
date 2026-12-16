@@ -32,6 +32,7 @@ import { template as courseTransfer } from "./course-transfer";
 import { template as courseTransferReminder } from "./course-transfer-reminder";
 import { template as courseWaitlistReturn } from "./course-waitlist-return";
 import { template as courseBroadcast } from "./course-broadcast";
+import { template as familyMessage } from "./family-message";
 import { template as courseSessionsInfo } from "./course-sessions-info";
 import { template as accountActivated } from "./account-activated";
 import { template as membershipConfirmation } from "./membership-confirmation";
@@ -89,6 +90,7 @@ export const TEMPLATES: Record<string, TemplateEntry> = {
   "course-transfer-reminder": courseTransferReminder,
   "course-waitlist-return": courseWaitlistReturn,
   "course-broadcast": courseBroadcast,
+  "family-message": familyMessage,
   "course-sessions-info": courseSessionsInfo,
   "account-activated": accountActivated,
   "membership-confirmation": membershipConfirmation,

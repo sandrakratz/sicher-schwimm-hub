@@ -4,6 +4,8 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { fetchAll, fetchIn } from "@/lib/fetch-all";
 import { escapeLike } from "@/lib/like";
 import { assertStaff } from "@/lib/auth-guards.server";
+import { ORG } from "@/lib/billing-config";
+import { fullName } from "@/lib/format";
 
 const norm = (v: string | null | undefined) => (v ?? "").trim().replace(/\s+/g, " ").toLowerCase();
 
@@ -310,4 +312,47 @@ export const getFamilyOverview = createServerFn({ method: "POST" })
       mails: mails.slice(0, 30),
       events,
     };
+  });
+
+const familyMailSchema = z.object({
+  email: z.string().trim().email("Keine gültige E-Mail-Adresse.").max(200),
+  subject: z.string().trim().min(3, "Betreff fehlt.").max(200),
+  message: z.string().trim().min(5, "Nachricht fehlt.").max(10000),
+});
+
+/**
+ * Freie E-Mail aus der Familienakte an die Familie. Absender und Text stehen im Sendeprotokoll,
+ * dadurch erscheint die Mail auch im Verlauf der Akte. Antworten gehen an info@.
+ */
+export const sendFamilyMail = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => familyMailSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    await assertStaff(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: me } = await supabaseAdmin
+      .from("profiles")
+      .select("first_name,last_name")
+      .eq("id", context.userId)
+      .maybeSingle();
+    const { queueTemplateEmail } = await import("@/lib/email-send.server");
+    const r = await queueTemplateEmail({
+      templateName: "family-message",
+      recipientEmail: data.email,
+      senderUserId: context.userId,
+      replyTo: ORG.email,
+      idempotencyKey: `family-message-${norm(data.email)}-${Date.now()}`,
+      templateData: {
+        subject: data.subject,
+        message: data.message,
+        sender_name: fullName(me?.first_name, me?.last_name) || null,
+      },
+    });
+    if (!r.queued)
+      throw new Error(
+        r.reason === "suppressed"
+          ? "Diese Adresse ist gesperrt (Mail kam zurück oder Empfänger hat sich beschwert). Bitte anrufen."
+          : "Die E-Mail konnte nicht versendet werden. Bitte später erneut versuchen.",
+      );
+    return { ok: true };
   });
