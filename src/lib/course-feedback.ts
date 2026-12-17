@@ -3,8 +3,11 @@
 /** Freie Texte ohne Freigabe für die Webseite werden nach so vielen Monaten geleert (Vorstand 14.12.2026). */
 export const FEEDBACK_TEXT_MONTHS = 6;
 export const FEEDBACK_TEXT_MAX = 2000;
-/** Bewertungen erscheinen auf der Webseite erst ab so vielen Rückmeldungen (vorher wäre der Schnitt wenig aussagekräftig). */
-export const MIN_PUBLIC_REVIEWS = 10;
+/**
+ * Bewertungen erscheinen auf der Webseite ab so vielen Rückmeldungen. Vorstand 17.12.2026: schon ab
+ * der ersten, damit Familien sehen, dass ihre Rückmeldung ankommt (vorher 10).
+ */
+export const MIN_PUBLIC_REVIEWS = 1;
 /** Höchstzahl Zitate auf der Webseite (neueste zuerst). */
 export const MAX_PUBLIC_QUOTES = 30;
 

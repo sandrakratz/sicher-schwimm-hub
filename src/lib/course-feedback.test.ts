@@ -37,15 +37,15 @@ const row = (p: Partial<PublicReviewRow>): PublicReviewRow => ({
 });
 
 describe("summarizePublicReviews", () => {
-  test("unter der Mindestzahl nichts anzeigen", () => {
-    expect(
-      summarizePublicReviews(Array.from({ length: MIN_PUBLIC_REVIEWS - 1 }, () => row({}))),
-    ).toBeNull();
+  test("ohne Rückmeldung nichts anzeigen, ab der ersten schon", () => {
+    expect(MIN_PUBLIC_REVIEWS).toBe(1);
+    expect(summarizePublicReviews([])).toBeNull();
+    expect(summarizePublicReviews([row({ rating: 4 })])?.average).toBe(4);
   });
 
   test("Schnitt aus allen Sternen, Zitate nur freigegeben und geprüft", () => {
     const rows = [
-      ...Array.from({ length: MIN_PUBLIC_REVIEWS - 3 }, () => row({ rating: 5 })),
+      ...Array.from({ length: 7 }, () => row({ rating: 5 })),
       row({ rating: 1, liked: "Nichts", created_at: "2027-01-02T10:00:00Z" }),
       row({ rating: 4, liked: "Tolle Trainer", public_ok: true, public_name: "Erika B." }),
       row({
@@ -58,7 +58,7 @@ describe("summarizePublicReviews", () => {
       }),
     ];
     const s = summarizePublicReviews(rows)!;
-    expect(s.count).toBe(MIN_PUBLIC_REVIEWS);
+    expect(s.count).toBe(10);
     expect(s.average).toBe(4.5);
     expect(s.distribution).toEqual([1, 0, 0, 1, 8]);
     expect(s.since).toBe("2027-01-02");
