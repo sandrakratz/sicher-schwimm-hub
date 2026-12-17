@@ -50,7 +50,8 @@ export function ReviewSummary({ reviews }: { reviews: PublicReviews }) {
         </div>
         <StarRow value={reviews.average} />
         <div className="mt-1 text-sm text-muted-foreground">
-          aus {reviews.count} Rückmeldungen seit {monthLabel(reviews.since.slice(0, 7))}
+          aus {reviews.count} {reviews.count === 1 ? "Rückmeldung" : "Rückmeldungen"} seit{" "}
+          {monthLabel(reviews.since.slice(0, 7))}
         </div>
       </div>
       <div className="min-w-56 flex-1 space-y-1" aria-label="Verteilung der Sterne">

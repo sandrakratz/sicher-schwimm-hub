@@ -46,8 +46,8 @@ function ReviewsPage() {
           </>
         ) : (
           <p>
-            Wir sammeln gerade die ersten Rückmeldungen. Sobald genug zusammengekommen sind, finden
-            Sie hier eine ehrliche Auswertung.{" "}
+            Wir sammeln gerade die ersten Rückmeldungen. Sobald sie da sind, finden Sie hier eine
+            ehrliche Auswertung.{" "}
             <Link to="/kurse" className="text-primary underline">
               Zu unseren Kursen
             </Link>

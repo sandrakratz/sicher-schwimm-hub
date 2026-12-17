@@ -22,7 +22,7 @@ import {
   setFeedbackPublication,
   type FeedbackListItem,
 } from "@/lib/course-feedback.functions";
-import { averageRating, FEEDBACK_TEXT_MONTHS, MIN_PUBLIC_REVIEWS } from "@/lib/course-feedback";
+import { averageRating, FEEDBACK_TEXT_MONTHS } from "@/lib/course-feedback";
 import { formatDateBerlin } from "@/lib/format";
 
 export const Route = createFileRoute("/_authenticated/admin/rueckmeldungen")({
@@ -61,7 +61,7 @@ const TABS: { key: Tab; label: string; help: string }[] = [
   {
     key: "webseite",
     label: "Auf der Webseite",
-    help: `Diese Texte stehen auf der Startseite und unter /bewertungen, sobald es mindestens ${MIN_PUBLIC_REVIEWS} Rückmeldungen gibt (der Durchschnitt zählt immer alle Sterne).`,
+    help: "Diese Texte stehen auf der Startseite und unter /bewertungen (der Durchschnitt zählt immer alle Sterne).",
   },
 ];
 
@@ -353,7 +353,7 @@ function Page() {
                 <p>
                   Dieser Text erscheint mit dem Namen{" "}
                   <strong>{ask.r.publicName ?? "Eine Familie"}</strong> auf der Startseite und unter
-                  /bewertungen, sobald es mindestens {MIN_PUBLIC_REVIEWS} Rückmeldungen gibt:
+                  /bewertungen:
                 </p>
                 <blockquote className="my-2 border-l-2 pl-3 italic">„{ask.r.liked}“</blockquote>
                 <p>
