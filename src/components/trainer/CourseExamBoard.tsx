@@ -85,7 +85,11 @@ export function CourseExamBoard({
       countCriteriaDone(p.exam_level, p.exam_criteria) > 0
     ) {
       toast.info(
-        `${p.name} hat schon Prüfungsteile für ${findExamLevel(p.exam_level)?.label ?? "eine andere Stufe"}. Ändern bitte unter Kurse › Name antippen.`,
+        `${p.name} hat schon Prüfungsteile für ${findExamLevel(p.exam_level)?.label ?? "eine andere Stufe"}. ${
+          course.exam_only
+            ? "Ändern kann das die Kursleitung oder der Vorstand."
+            : "Ändern bitte unter Kurse › Name antippen."
+        }`,
       );
       return;
     }
@@ -266,7 +270,9 @@ export function CourseExamBoard({
             </Button>
           </div>
           <p className="text-xs text-muted-foreground">
-            Teilleistungsnachweis, Ergebnis und Anmerkung je Kind: unter Kurse › Name antippen.
+            {course.exam_only
+              ? "Du bist in diesem Kurs nicht eingeteilt. Teilleistungsnachweis, Ergebnis und Anmerkung je Kind trägt die Kursleitung oder der Vorstand ein."
+              : "Teilleistungsnachweis, Ergebnis und Anmerkung je Kind: unter Kurse › Name antippen."}
           </p>
         </CardContent>
       </Card>

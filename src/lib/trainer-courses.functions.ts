@@ -43,8 +43,10 @@ export type TrainerCourse = {
   schedule: string | null;
   starts_on: string | null;
   ends_on: string | null;
-  /** Nur Vorstand/Verwaltung: laufender Kurs, in dem die Person nicht eingeteilt ist. */
+  /** Kurs, in dem die Person nicht eingeteilt ist (Vorstand: laufende Kurse; Abnahme: alle offenen). */
   supporting: boolean;
+  /** Nur in der Abnahme sichtbar, nicht unter „Kurse“ (dort keine Bearbeitung je Kind möglich). */
+  exam_only?: boolean;
   /** Aushilfe im Nachbarkurs (heute, gleiches Bad, gleiche Zeit): nur abhaken und Hinweise sehen. */
   limited?: boolean;
   /** ISO-Wochentage (1 = Montag … 7 = Sonntag), an denen der Kurs Termine hat. Leer = keine Termine angelegt. */
@@ -269,6 +271,13 @@ export const listMyTrainerCourses = createServerFn({ method: "GET" })
     return courses.map((c) => {
       // Fremder Kurs in der Abnahme: nur Name, Geburtsdatum und Prüfungsstand
       const examOnly = !isStaff && !own.has(c.id as string);
+      // Unter „Kurse“ stehen eigene Kurse, beim Vorstand zusätzlich alle heute laufenden
+      const runningToday =
+        !c.archived_at &&
+        c.starts_on != null &&
+        c.ends_on != null &&
+        String(c.starts_on).slice(0, 10) <= todayIso &&
+        String(c.ends_on).slice(0, 10) >= todayIso;
       return {
         id: c.id as string,
         name: c.name as string,
@@ -277,6 +286,7 @@ export const listMyTrainerCourses = createServerFn({ method: "GET" })
         starts_on: (c.starts_on ?? null) as string | null,
         ends_on: (c.ends_on ?? null) as string | null,
         supporting: !own.has(c.id as string),
+        exam_only: !own.has(c.id as string) && !(isStaff && runningToday),
         weekdays: [...(weekdaysByCourse.get(c.id as string) ?? [])].sort((a, b) => a - b),
         participants: parts
           .filter((p) => p.course_id === c.id)
