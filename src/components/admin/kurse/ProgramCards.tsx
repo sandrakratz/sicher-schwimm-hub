@@ -264,18 +264,17 @@ export function ProgramCards({
   const unassigned = termsOf(null);
   const today = todayBerlinIso();
 
-  // Öffentliche Angebote nach Wochentag und üblicher Uhrzeit ihres nächsten Zeitraums gruppieren:
-  // parallele Kurse stehen nebeneinander, aufeinanderfolgende in zeitlicher Reihenfolge.
+  // Angebote nach Wochentag und üblicher Uhrzeit ihres nächsten Zeitraums gruppieren: parallele Kurse
+  // stehen nebeneinander, aufeinanderfolgende in zeitlicher Reihenfolge. Interne Angebote mit laufendem
+  // Zeitraum gehören dazu (sie finden ja im Bad statt), die Karte trägt dann das Zeichen „Intern“.
   type Entry = { p: ProgramRow; terms: Course[]; time?: string };
   const days = new Map<number, Entry[]>();
   const withoutTerm: Entry[] = [];
-  const internal: Entry[] = [];
   for (const p of programs) {
     const terms = termsOf(p.id).filter((t) => !t.archived_at);
     const next = currentTerms(terms, today)[0];
     const entry: Entry = { p, terms, time: next ? counts[next.id]?.startTime : undefined };
-    if (!p.is_public) internal.push(entry);
-    else if (!next?.starts_on) withoutTerm.push(entry);
+    if (!next?.starts_on) withoutTerm.push(entry);
     else {
       const day = isoWeekday(next.starts_on);
       days.set(day, [...(days.get(day) ?? []), entry]);
@@ -291,7 +290,6 @@ export function ProgramCards({
     }));
   if (withoutTerm.length)
     sections.push({ title: "Ohne aktuellen Zeitraum", places: "", entries: withoutTerm });
-  if (internal.length) sections.push({ title: "Intern", places: "", entries: internal });
 
   return (
     <div className="space-y-8">
