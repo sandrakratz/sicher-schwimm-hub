@@ -20,6 +20,22 @@ const clock = (iso: string) =>
     timeZone: "Europe/Berlin",
   });
 
+/** Vornamen für die Knöpfe; bei gleichem Vornamen mit Anfangsbuchstaben des Nachnamens. */
+function shortNames(list: PresenceMember[]): Map<string, string> {
+  const split = list.map((m) => {
+    const [first = m.name, ...rest] = m.name.trim().split(/\s+/);
+    return { id: m.id, first, last: rest.join(" ") };
+  });
+  const count = new Map<string, number>();
+  for (const s of split) count.set(s.first, (count.get(s.first) ?? 0) + 1);
+  return new Map(
+    split.map((s) => [
+      s.id,
+      (count.get(s.first) ?? 0) > 1 && s.last ? `${s.first} ${s.last.slice(0, 1)}.` : s.first,
+    ]),
+  );
+}
+
 /** Kurzer Zusatz im Knopf, wenn jemand nicht die ganze Zeit da war. */
 function timesNote(m: PresenceMember): string {
   const p = m.presence;
@@ -77,7 +93,12 @@ function BathCard({
   const save = useServerFn(setTeamPresence);
   const [busy, setBusy] = useState<string | null>(null);
   const [extra, setExtra] = useState("");
+  const [extraTrainer, setExtraTrainer] = useState("");
   const [timesOpen, setTimesOpen] = useState(false);
+  // Zugeklappt, sobald jemand eingetragen ist – dann sind die Kinder schneller erreichbar
+  const [open, setOpen] = useState(
+    () => ![...bath.trainers, ...bath.juniors].some((m) => m.presence),
+  );
 
   async function toggle(m: PresenceMember, present = !m.presence) {
     setBusy(m.id);
@@ -110,6 +131,17 @@ function BathCard({
   const courses = bath.courses
     .map((c) => (c.start ? `${c.name} ${c.start}${c.end ? `–${c.end}` : ""}` : c.name))
     .join(" · ");
+  const trainerLabel = shortNames(bath.trainers);
+  // Vorne nur, wer heute hier eingeteilt oder schon eingetragen ist; alle anderen unter „Weitere …“
+  const trainersMain = bath.trainers.filter((t) => t.planned || t.presence);
+  const trainersMore = bath.trainers.filter((t) => !t.planned && !t.presence);
+  const label = (m: PresenceMember) =>
+    m.kind === "trainer"
+      ? `${trainerLabel.get(m.id) ?? m.name}${m.id === me ? " (du)" : ""}`
+      : (main.find((c) => c.id === m.id)?.label ?? m.firstName ?? m.name);
+  const summary = present.length
+    ? `✓ ${present.length}: ${present.map((m) => (m.kind === "trainer" ? (trainerLabel.get(m.id) ?? m.name) : m.firstName || m.name)).join(", ")}`
+    : "Noch niemand eingetragen";
 
   const memberButton = (m: PresenceMember, label: string) => {
     const note = timesNote(m);
@@ -136,84 +168,133 @@ function BathCard({
 
   return (
     <Card>
-      <CardContent className="space-y-3 p-4">
-        <div>
-          <div className="font-semibold">Team heute · {bath.location}</div>
-          <p className="text-xs text-muted-foreground">{courses}</p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Tippe alle an, die da sind – auch deine Kolleg:innen. Einmal pro Tag reicht, es gilt für
-            alle Kurse hier.
-          </p>
-        </div>
-
-        <div className="space-y-2">
-          <div className="text-sm font-semibold">Trainer:innen</div>
-          <div className="flex flex-wrap gap-2">
-            {bath.trainers.map((t) => memberButton(t, `${t.name}${t.id === me ? " (du)" : ""}`))}
+      <CardContent className="space-y-3 p-3">
+        <button
+          type="button"
+          className="flex min-h-11 w-full items-center gap-2 text-left"
+          aria-expanded={open}
+          onClick={() => setOpen((o) => !o)}
+        >
+          <div className="min-w-0 flex-1">
+            <div className="text-sm font-semibold">Team heute · {bath.location}</div>
+            <div className="truncate text-xs text-muted-foreground">{summary}</div>
           </div>
-        </div>
+          <span className="shrink-0 rounded-md border px-2 py-1 text-xs font-medium">
+            {open ? "Zuklappen ▴" : "Ändern ▾"}
+          </span>
+        </button>
 
-        {bath.juniors.length > 0 && (
-          <div className="space-y-2 border-t pt-3">
-            <div className="text-sm font-semibold">Juniortrainer:innen</div>
-            <div className="flex flex-wrap gap-2">
-              {main.map((c) => memberButton(juniorById.get(c.id)!, c.label))}
+        {open && (
+          <>
+            <p className="text-xs text-muted-foreground">
+              Einmal antippen gilt für alle Kurse hier: {courses}
+            </p>
+            <div className="space-y-2">
+              <div className="text-sm font-semibold">Trainer:innen</div>
+              <div className="flex flex-wrap gap-2">
+                {trainersMain.map((t) => memberButton(t, label(t)))}
+              </div>
+              {trainersMore.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="sr-only" htmlFor={`weitere-tr-${bath.locationKey}`}>
+                    Weitere Trainer:innen
+                  </label>
+                  <select
+                    id={`weitere-tr-${bath.locationKey}`}
+                    className="h-11 min-w-0 flex-1 rounded-md border bg-background px-3 text-sm"
+                    value={extraTrainer}
+                    onChange={(e) => setExtraTrainer(e.target.value)}
+                  >
+                    <option value="">Weitere …</option>
+                    {trainersMore.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.name}
+                      </option>
+                    ))}
+                  </select>
+                  <Button
+                    type="button"
+                    className="min-h-11"
+                    disabled={!extraTrainer || busy === extraTrainer}
+                    onClick={async () => {
+                      const t = bath.trainers.find((x) => x.id === extraTrainer);
+                      if (t) await toggle(t, true);
+                      setExtraTrainer("");
+                    }}
+                  >
+                    Eintragen
+                  </Button>
+                </div>
+              )}
             </div>
-            {more.length > 0 && (
-              <div className="flex flex-wrap items-center gap-2">
-                <label className="sr-only" htmlFor={`weitere-${bath.locationKey}`}>
-                  Weitere Juniortrainer:innen
-                </label>
-                <select
-                  id={`weitere-${bath.locationKey}`}
-                  className="h-11 min-w-0 flex-1 rounded-md border bg-background px-3 text-sm"
-                  value={extra}
-                  onChange={(e) => setExtra(e.target.value)}
-                >
-                  <option value="">Weitere …</option>
-                  {more.map((g) => (
-                    <optgroup key={g.family} label={g.family}>
-                      {g.members.map((m) => (
-                        <option key={m.id} value={m.id}>
-                          {m.label}
-                        </option>
+
+            {bath.juniors.length > 0 && (
+              <div className="space-y-2 border-t pt-3">
+                <div className="text-sm font-semibold">Juniortrainer:innen</div>
+                <div className="flex flex-wrap gap-2">
+                  {main.map((c) => memberButton(juniorById.get(c.id)!, c.label))}
+                </div>
+                {more.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="sr-only" htmlFor={`weitere-${bath.locationKey}`}>
+                      Weitere Juniortrainer:innen
+                    </label>
+                    <select
+                      id={`weitere-${bath.locationKey}`}
+                      className="h-11 min-w-0 flex-1 rounded-md border bg-background px-3 text-sm"
+                      value={extra}
+                      onChange={(e) => setExtra(e.target.value)}
+                    >
+                      <option value="">Weitere …</option>
+                      {more.map((g) => (
+                        <optgroup key={g.family} label={g.family}>
+                          {g.members.map((m) => (
+                            <option key={m.id} value={m.id}>
+                              {m.label}
+                            </option>
+                          ))}
+                        </optgroup>
                       ))}
-                    </optgroup>
-                  ))}
-                </select>
-                <Button
-                  type="button"
-                  className="min-h-11"
-                  disabled={!extra || busy === extra}
-                  onClick={async () => {
-                    const j = juniorById.get(extra);
-                    if (j) await toggle(j, true);
-                    setExtra("");
-                  }}
-                >
-                  Eintragen
-                </Button>
+                    </select>
+                    <Button
+                      type="button"
+                      className="min-h-11"
+                      disabled={!extra || busy === extra}
+                      onClick={async () => {
+                        const j = juniorById.get(extra);
+                        if (j) await toggle(j, true);
+                        setExtra("");
+                      }}
+                    >
+                      Eintragen
+                    </Button>
+                  </div>
+                )}
               </div>
             )}
-          </div>
-        )}
 
-        {present.length > 0 && (
-          <div className="border-t pt-3">
-            {timesOpen ? (
-              <TimesForm members={present} onDone={onChanged} onClose={() => setTimesOpen(false)} />
-            ) : (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="min-h-11 px-0 text-left underline"
-                onClick={() => setTimesOpen(true)}
-              >
-                Kam jemand später oder ging früher? Uhrzeit eintragen
-              </Button>
+            {present.length > 0 && (
+              <div className="border-t pt-3">
+                {timesOpen ? (
+                  <TimesForm
+                    members={present}
+                    onDone={onChanged}
+                    onClose={() => setTimesOpen(false)}
+                  />
+                ) : (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="min-h-11 px-0 text-left underline"
+                    onClick={() => setTimesOpen(true)}
+                  >
+                    Kam jemand später oder ging früher? Uhrzeit eintragen
+                  </Button>
+                )}
+              </div>
             )}
-          </div>
+          </>
         )}
       </CardContent>
     </Card>
