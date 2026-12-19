@@ -132,6 +132,18 @@ function isoWeekday(iso: string) {
   return new Date(`${iso}T12:00:00Z`).getUTCDay() || 7;
 }
 
+/**
+ * Übliche Anfangszeit eines Zeitraums: aus den Terminen, sonst aus dem Zeitplan-Text
+ * („sonntags 12:00 Uhr“, „Sa 11.30–12.15“, „samstags 11 Uhr“).
+ */
+function termTime(t: Course, counts: Record<string, CourseCounts>) {
+  if (counts[t.id]?.startTime) return counts[t.id]?.startTime;
+  const m =
+    t.schedule?.match(/\b(\d{1,2})[:.]([0-5]\d)\b(?!\.)/) ?? t.schedule?.match(/\b(\d{1,2})\s*Uhr/);
+  if (!m || Number(m[1]) > 23) return undefined;
+  return `${m[1].padStart(2, "0")}:${m[2] ?? "00"}`;
+}
+
 function ProgramCard({
   p,
   terms,
@@ -273,7 +285,7 @@ export function ProgramCards({
   for (const p of programs) {
     const terms = termsOf(p.id).filter((t) => !t.archived_at);
     const next = currentTerms(terms, today)[0];
-    const entry: Entry = { p, terms, time: next ? counts[next.id]?.startTime : undefined };
+    const entry: Entry = { p, terms, time: next ? termTime(next, counts) : undefined };
     if (!next?.starts_on) withoutTerm.push(entry);
     else {
       const day = isoWeekday(next.starts_on);
