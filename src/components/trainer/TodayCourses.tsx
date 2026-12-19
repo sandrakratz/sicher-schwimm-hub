@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Card, CardContent } from "@/components/ui/card";
 import { CourseDayCard } from "@/components/trainer/CourseDayCard";
 import { FamilySwimDay, type AttendanceSaved } from "@/components/trainer/FamilySwimDay";
+import { TodayTeam } from "@/components/trainer/TodayTeam";
 import {
   listMyTrainerCourses,
   type TrainerCourse,
@@ -108,6 +109,7 @@ export function TodayCourses({ today }: { today: string }) {
 
   return (
     <section aria-label="Kurse heute" className="space-y-3">
+      <TodayTeam />
       {tabs.length > 1 && (
         <div role="group" aria-label="Kurs wählen" className="grid grid-cols-2 gap-2">
           {tabs.map((t) => (
