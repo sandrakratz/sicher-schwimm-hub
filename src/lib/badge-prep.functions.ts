@@ -4,7 +4,7 @@ import type { CourseBadgePrep } from "@/lib/badge-prep.server";
 
 /**
  * Übersicht für die letzte Kursstunde: Wer bekommt welches Abzeichen, wer den Siggi-Pass.
- * Erlaubt für Admin/Vorstand sowie Trainer:innen des jeweiligen Kurses.
+ * Erlaubt für Admin/Vorstand sowie Trainer:innen (eigene und zur Abnahme offene Kurse).
  */
 export const getCourseBadgePrep = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -21,11 +21,9 @@ export const getCourseBadgePrep = createServerFn({ method: "GET" })
     const isStaff = roles.some((r) => ["admin", "board"].includes(r));
     if (!isStaff && !roles.includes("trainer")) throw new Response("Forbidden", { status: 403 });
     if (!isStaff) {
-      const { data: allowed } = await context.supabase.rpc("is_trainer_of_course", {
-        _trainer_id: context.userId,
-        _course_id: data.courseId,
-      });
-      if (!allowed) throw new Response("Forbidden", { status: 403 });
+      const { mayExamCourse } = await import("@/lib/exam-access.server");
+      if (!(await mayExamCourse(context.supabase, context.userId, data.courseId)))
+        throw new Response("Forbidden", { status: 403 });
     }
     const { loadCourseBadgePrep } = await import("@/lib/badge-prep.server");
     const prep = await loadCourseBadgePrep(data.courseId);

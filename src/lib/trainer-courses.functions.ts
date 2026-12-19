@@ -43,8 +43,10 @@ export type TrainerCourse = {
   schedule: string | null;
   starts_on: string | null;
   ends_on: string | null;
-  /** Nur Vorstand/Verwaltung: laufender Kurs, in dem die Person nicht eingeteilt ist. */
+  /** Kurs, in dem die Person nicht eingeteilt ist (Vorstand: laufende Kurse; Abnahme: alle offenen). */
   supporting: boolean;
+  /** Nur in der Abnahme sichtbar, nicht unter „Kurse“ (dort keine Bearbeitung je Kind möglich). */
+  exam_only?: boolean;
   /** Aushilfe im Nachbarkurs (heute, gleiches Bad, gleiche Zeit): nur abhaken und Hinweise sehen. */
   limited?: boolean;
   /** ISO-Wochentage (1 = Montag … 7 = Sonntag), an denen der Kurs Termine hat. Leer = keine Termine angelegt. */
@@ -56,10 +58,16 @@ export type TrainerCourse = {
  * Kurse, in denen die angemeldete Person als Trainer:in eingeteilt ist,
  * inkl. Teilnehmerdaten. Zahlungsdetails werden bewusst auf das
  * Kennzeichen "bezahlt" reduziert.
+ *
+ * `scope: "exam"` (Abnahme): alle zur Abnahme offenen Kurse, auch ohne Einteilung. Bei fremden Kursen
+ * bekommen Trainer:innen nur, was die Abnahme braucht (keine Kontaktdaten, Hinweise, Gesundheitsangaben).
  */
 export const listMyTrainerCourses = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }): Promise<TrainerCourse[]> => {
+  .inputValidator((input?: { scope?: "exam" }) => ({
+    scope: input?.scope === "exam" ? ("exam" as const) : undefined,
+  }))
+  .handler(async ({ data, context }): Promise<TrainerCourse[]> => {
     const { data: roleRows } = await context.supabase
       .from("user_roles")
       .select("role")
@@ -116,7 +124,20 @@ export const listMyTrainerCourses = createServerFn({ method: "GET" })
     // Vorstand/Verwaltung: zusätzlich alle aktuell laufenden Kurse (zur spontanen Unterstützung, auch ohne
     // Einteilung). Eigene Kurse bleiben unverändert; die übrigen werden als „supporting“ markiert.
     const own = new Set(allowed);
-    if (roles.some((r) => ["admin", "board"].includes(r))) {
+    const isStaff = roles.some((r) => ["admin", "board"].includes(r));
+    const forExam = data.scope === "exam";
+    const { examWindowStart, inExamWindow } = await import("@/lib/exam-access.server");
+    if (forExam) {
+      const open = await fetchAll<{ id: string }>((f, t) =>
+        supabaseAdmin
+          .from("courses")
+          .select("id")
+          .or(`ends_on.is.null,ends_on.gte.${examWindowStart(todayIso)}`)
+          .order("id")
+          .range(f, t),
+      );
+      open.forEach((c) => allowed.add(c.id));
+    } else if (isStaff) {
       const running = await fetchAll<{ id: string }>((f, t) =>
         supabaseAdmin
           .from("courses")
@@ -145,7 +166,8 @@ export const listMyTrainerCourses = createServerFn({ method: "GET" })
     )
       .sort((x, y) => String(x.starts_on ?? "9999").localeCompare(String(y.starts_on ?? "9999")))
       // Abgesagte Kurse (archiviert, bevor sie zu Ende gelaufen sind) nicht mehr anzeigen
-      .filter((c) => !(c.archived_at && (!c.ends_on || c.ends_on >= todayIso)));
+      .filter((c) => !(c.archived_at && (!c.ends_on || c.ends_on >= todayIso)))
+      .filter((c) => !forExam || inExamWindow(c, todayIso));
     ids = courses.map((c) => c.id as string);
 
     // Wochentage aus den tatsächlichen Terminen: das Freitextfeld „schedule“ ist dafür nicht verlässlich.
@@ -246,41 +268,53 @@ export const listMyTrainerCourses = createServerFn({ method: "GET" })
       return best ? { blocks: best.blocks, course_name: best.course_name, date: best.date } : null;
     };
 
-    return courses.map((c) => ({
-      id: c.id as string,
-      name: c.name as string,
-      location: (c.location ?? null) as string | null,
-      schedule: (c.schedule ?? null) as string | null,
-      starts_on: (c.starts_on ?? null) as string | null,
-      ends_on: (c.ends_on ?? null) as string | null,
-      supporting: !own.has(c.id as string),
-      weekdays: [...(weekdaysByCourse.get(c.id as string) ?? [])].sort((a, b) => a - b),
-      participants: parts
-        .filter((p) => p.course_id === c.id)
-        .map((p) => ({
-          id: p.id as string,
-          name: (p.participant_name ?? "") as string,
-          date_of_birth: (p.date_of_birth ?? null) as string | null,
-          email: (p.participant_email ?? null) as string | null,
-          phone: (p.participant_phone ?? null) as string | null,
-          status: p.status as string,
-          notes: (p.notes ?? null) as string | null,
-          // Vom Vorstand ausgeblendet: dann zählt nur noch der Hinweis zum Kind
-          health_info: (p.request_health_hidden
-            ? null
-            : (healthByRequest.get(p.request_id as string) ?? null)) as string | null,
-          paid: Boolean(p.paid),
-          goal_reached: (p.goal_reached ?? null) as boolean | null,
-          badge: (p.badge ?? null) as string | null,
-          achievement: (p.achievement ?? null) as string | null,
-          exam_level: (p.exam_level ?? null) as string | null,
-          exam_criteria: (p.exam_criteria ?? {}) as ExamCriteriaState,
-          exam_date: (p.exam_date ?? null) as string | null,
-          exam_pass_no: (p.exam_pass_no ?? null) as string | null,
-          belt_blocks: (p.belt_blocks ?? null) as number | null,
-          prev_belt: prevFor(p, c),
-        })),
-    }));
+    return courses.map((c) => {
+      // Fremder Kurs in der Abnahme: nur Name, Geburtsdatum und Prüfungsstand
+      const examOnly = !isStaff && !own.has(c.id as string);
+      // Unter „Kurse“ stehen eigene Kurse, beim Vorstand zusätzlich alle heute laufenden
+      const runningToday =
+        !c.archived_at &&
+        c.starts_on != null &&
+        c.ends_on != null &&
+        String(c.starts_on).slice(0, 10) <= todayIso &&
+        String(c.ends_on).slice(0, 10) >= todayIso;
+      return {
+        id: c.id as string,
+        name: c.name as string,
+        location: (c.location ?? null) as string | null,
+        schedule: (c.schedule ?? null) as string | null,
+        starts_on: (c.starts_on ?? null) as string | null,
+        ends_on: (c.ends_on ?? null) as string | null,
+        supporting: !own.has(c.id as string),
+        exam_only: !own.has(c.id as string) && !(isStaff && runningToday),
+        weekdays: [...(weekdaysByCourse.get(c.id as string) ?? [])].sort((a, b) => a - b),
+        participants: parts
+          .filter((p) => p.course_id === c.id)
+          .map((p) => ({
+            id: p.id as string,
+            name: (p.participant_name ?? "") as string,
+            date_of_birth: (p.date_of_birth ?? null) as string | null,
+            email: examOnly ? null : ((p.participant_email ?? null) as string | null),
+            phone: examOnly ? null : ((p.participant_phone ?? null) as string | null),
+            status: p.status as string,
+            notes: examOnly ? null : ((p.notes ?? null) as string | null),
+            // Vom Vorstand ausgeblendet: dann zählt nur noch der Hinweis zum Kind
+            health_info: (examOnly || p.request_health_hidden
+              ? null
+              : (healthByRequest.get(p.request_id as string) ?? null)) as string | null,
+            paid: examOnly ? false : Boolean(p.paid),
+            goal_reached: (p.goal_reached ?? null) as boolean | null,
+            badge: (p.badge ?? null) as string | null,
+            achievement: (p.achievement ?? null) as string | null,
+            exam_level: (p.exam_level ?? null) as string | null,
+            exam_criteria: (p.exam_criteria ?? {}) as ExamCriteriaState,
+            exam_date: (p.exam_date ?? null) as string | null,
+            exam_pass_no: (p.exam_pass_no ?? null) as string | null,
+            belt_blocks: (p.belt_blocks ?? null) as number | null,
+            prev_belt: prevFor(p, c),
+          })),
+      };
+    });
   });
 
 /**
@@ -532,11 +566,9 @@ export const updateParticipantResult = createServerFn({ method: "POST" })
     if (!participant) throw new Error("Teilnehmende:r nicht gefunden.");
 
     if (!isStaff) {
-      const { data: allowed } = await context.supabase.rpc("is_trainer_of_course", {
-        _trainer_id: context.userId,
-        _course_id: participant.course_id as string,
-      });
-      if (!allowed) throw new Response("Forbidden", { status: 403 });
+      const { mayExamCourse } = await import("@/lib/exam-access.server");
+      if (!(await mayExamCourse(context.supabase, context.userId, participant.course_id as string)))
+        throw new Response("Forbidden", { status: 403 });
     }
 
     const badge = data.badge.trim() || null;
@@ -615,7 +647,7 @@ export const updateParticipantResult = createServerFn({ method: "POST" })
 
 /**
  * Prüfungsprotokoll nach DPO für einen Kurs als PDF (Vereinsakte).
- * Erlaubt für Admin/Vorstand sowie Trainer:innen des Kurses.
+ * Erlaubt für Admin/Vorstand sowie Trainer:innen (eigene und zur Abnahme offene Kurse).
  */
 export const exportExamProtocol = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -634,11 +666,9 @@ export const exportExamProtocol = createServerFn({ method: "POST" })
       throw new Response("Forbidden", { status: 403 });
     }
     if (!isStaff) {
-      const { data: allowed } = await context.supabase.rpc("is_trainer_of_course", {
-        _trainer_id: context.userId,
-        _course_id: data.courseId,
-      });
-      if (!allowed) throw new Response("Forbidden", { status: 403 });
+      const { mayExamCourse } = await import("@/lib/exam-access.server");
+      if (!(await mayExamCourse(context.supabase, context.userId, data.courseId)))
+        throw new Response("Forbidden", { status: 403 });
     }
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
