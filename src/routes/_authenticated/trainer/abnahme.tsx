@@ -9,7 +9,9 @@ import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
@@ -56,7 +58,8 @@ const NO_COURSE = "none";
 const EXTERN = "ohne-kurs";
 
 /**
- * Abnahme: Kinder aus einem eigenen Kurs (Liste übernommen, mit Zeitnahme) oder Kinder ohne Kurs
+ * Abnahme: Kinder aus einem Kurs (eigene oben, alle anderen offenen darunter; Liste übernommen, mit
+ * Zeitnahme) oder Kinder ohne Kurs
  * (einmal eintippen).
  */
 function Page() {
@@ -65,7 +68,8 @@ function Page() {
   const load = useServerFn(listMyTrainerCourses);
   const [courses, setCourses] = useState<TrainerCourse[] | null>(null);
   useEffect(() => {
-    load()
+    // Alle zur Abnahme offenen Kurse (laufend oder höchstens 30 Tage vorbei), auch ohne Einteilung
+    load({ data: { scope: "exam" } })
       .then(setCourses)
       .catch((e: unknown) => {
         toast.error((e as Error)?.message || "Kurse konnten nicht geladen werden");
@@ -74,21 +78,16 @@ function Page() {
   }, [load]);
 
   const today = todayBerlinIso();
-  // Eigene Kurse, die laufen oder höchstens 30 Tage vorbei sind (Nachträge nach der letzten Stunde)
-  const recent = new Date(`${today}T12:00:00Z`);
-  recent.setUTCDate(recent.getUTCDate() - 30);
-  const recentIso = recent.toISOString().slice(0, 10);
-  const choices = (courses ?? []).filter(
-    (c) =>
-      !c.supporting &&
-      c.participants.some((p) => p.status !== "cancelled") &&
-      (c.ends_on == null || c.ends_on.slice(0, 10) >= recentIso) &&
-      (c.starts_on == null || c.starts_on.slice(0, 10) <= today),
+  const choices = (courses ?? []).filter((c) =>
+    c.participants.some((p) => p.status !== "cancelled"),
   );
+  const mine = choices.filter((c) => !c.supporting);
+  const others = choices.filter((c) => c.supporting);
+  // Vorschlag: eigener Kurs von heute, sonst der erste eigene
   const fallback =
-    choices.find((c) =>
+    mine.find((c) =>
       c.weekdays.includes(((new Date(`${today}T12:00:00Z`).getUTCDay() + 6) % 7) + 1),
-    ) ?? choices[0];
+    ) ?? mine[0];
   const source =
     search.kurs && (search.kurs === EXTERN || choices.some((c) => c.id === search.kurs))
       ? search.kurs
@@ -116,13 +115,26 @@ function Page() {
             <SelectValue placeholder="Lädt…" />
           </SelectTrigger>
           <SelectContent>
-            {choices.map((c) => (
-              <SelectItem key={c.id} value={c.id}>
-                Kurs: {c.name}
-                {c.schedule ? ` (${c.schedule})` : ""}
-              </SelectItem>
-            ))}
-            <SelectItem value={EXTERN}>Ohne Kurs (z. B. andere Schwimmschule)</SelectItem>
+            {mine.length > 0 && (
+              <SelectGroup>
+                <SelectLabel>Meine Kurse</SelectLabel>
+                {mine.map((c) => (
+                  <CourseOption key={c.id} course={c} />
+                ))}
+              </SelectGroup>
+            )}
+            {others.length > 0 && (
+              <SelectGroup>
+                <SelectLabel>Weitere Kurse</SelectLabel>
+                {others.map((c) => (
+                  <CourseOption key={c.id} course={c} />
+                ))}
+              </SelectGroup>
+            )}
+            <SelectGroup>
+              <SelectLabel>Ohne Kurs</SelectLabel>
+              <SelectItem value={EXTERN}>Ohne Kurs (z. B. andere Schwimmschule)</SelectItem>
+            </SelectGroup>
           </SelectContent>
         </Select>
       </div>
@@ -134,6 +146,15 @@ function Page() {
         <ExternalExams />
       )}
     </div>
+  );
+}
+
+function CourseOption({ course }: { course: TrainerCourse }) {
+  return (
+    <SelectItem value={course.id}>
+      Kurs: {course.name}
+      {course.schedule ? ` (${course.schedule})` : ""}
+    </SelectItem>
   );
 }
 
