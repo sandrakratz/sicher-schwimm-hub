@@ -118,9 +118,24 @@ function TermLine({
 
 const CARD = "border-0 shadow-soft cursor-pointer transition hover:shadow-lg";
 
+/** Aktuelle (nicht beendete) Zeiträume, der zuerst beginnende vorn. */
+function currentTerms(terms: Course[], today: string) {
+  return terms
+    .filter((t) => !isOver(t, today))
+    .sort((a, b) => (a.starts_on ?? "9999").localeCompare(b.starts_on ?? "9999"));
+}
+
+const DAY_NAMES = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"];
+
+/** Wochentag (1 = Montag … 7 = Sonntag) eines ISO-Datums. */
+function isoWeekday(iso: string) {
+  return new Date(`${iso}T12:00:00Z`).getUTCDay() || 7;
+}
+
 function ProgramCard({
   p,
   terms,
+  time,
   counts,
   waiting,
   onOpen,
@@ -128,21 +143,24 @@ function ProgramCard({
 }: {
   p: ProgramRow;
   terms: Course[];
+  /** Uhrzeit des nächsten Zeitraums, oben auf der Karte */
+  time?: string;
   counts: Record<string, CourseCounts>;
   waiting: number;
   onOpen: () => void;
   onNewTerm: () => void;
 }) {
   const today = todayBerlinIso();
-  const current = terms
-    .filter((t) => !isOver(t, today))
-    .sort((a, b) => (a.starts_on ?? "9999").localeCompare(b.starts_on ?? "9999"));
+  const current = currentTerms(terms, today);
   const over = terms.length - current.length;
   return (
     <Card className={CARD} onClick={onOpen}>
       <CardContent className="p-5 space-y-3">
         <div className="flex items-start justify-between gap-2">
           <div>
+            {time && (
+              <div className="text-sm font-semibold tabular-nums text-primary">{time} Uhr</div>
+            )}
             <div className="font-display text-lg font-semibold text-primary-deep">{p.name}</div>
             <div className="text-xs text-muted-foreground">{p.location || "Ort offen"}</div>
           </div>
@@ -244,43 +262,89 @@ export function ProgramCards({
   onNewTerm: (p: ProgramRow) => void;
 }) {
   const unassigned = termsOf(null);
+  const today = todayBerlinIso();
+
+  // Öffentliche Angebote nach Wochentag und üblicher Uhrzeit ihres nächsten Zeitraums gruppieren:
+  // parallele Kurse stehen nebeneinander, aufeinanderfolgende in zeitlicher Reihenfolge.
+  type Entry = { p: ProgramRow; terms: Course[]; time?: string };
+  const days = new Map<number, Entry[]>();
+  const withoutTerm: Entry[] = [];
+  const internal: Entry[] = [];
+  for (const p of programs) {
+    const terms = termsOf(p.id).filter((t) => !t.archived_at);
+    const next = currentTerms(terms, today)[0];
+    const entry: Entry = { p, terms, time: next ? counts[next.id]?.startTime : undefined };
+    if (!p.is_public) internal.push(entry);
+    else if (!next?.starts_on) withoutTerm.push(entry);
+    else {
+      const day = isoWeekday(next.starts_on);
+      days.set(day, [...(days.get(day) ?? []), entry]);
+    }
+  }
+  // Array.sort ist stabil: bei gleicher Uhrzeit bleibt die Reihenfolge des Kursangebots erhalten
+  const sections = [...days]
+    .sort((a, b) => a[0] - b[0])
+    .map(([day, entries]) => ({
+      title: DAY_NAMES[day % 7],
+      places: [...new Set(entries.map((e) => e.p.location).filter(Boolean))].join(", "),
+      entries: [...entries].sort((a, b) => (a.time ?? "99").localeCompare(b.time ?? "99")),
+    }));
+  if (withoutTerm.length)
+    sections.push({ title: "Ohne aktuellen Zeitraum", places: "", entries: withoutTerm });
+  if (internal.length) sections.push({ title: "Intern", places: "", entries: internal });
+
   return (
-    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+    <div className="space-y-8">
       {programs.length === 0 && unassigned.length === 0 && (
-        <Card className="border-0 shadow-soft md:col-span-2 xl:col-span-3">
+        <Card className="border-0 shadow-soft">
           <CardContent className="py-10 text-center text-muted-foreground text-sm">
             Noch keine Kurse angelegt.
           </CardContent>
         </Card>
       )}
 
-      {programs.map((p) => (
-        <ProgramCard
-          key={p.id}
-          p={p}
-          terms={termsOf(p.id).filter((t) => !t.archived_at)}
-          counts={counts}
-          waiting={waitingFor(p.id)}
-          onOpen={() => onOpen(p)}
-          onNewTerm={() => onNewTerm(p)}
-        />
+      {sections.map((s) => (
+        <section key={s.title} className="space-y-3">
+          <h2 className="font-display text-xl font-semibold text-primary-deep">
+            {s.title}
+            {s.places && (
+              <span className="ml-2 text-sm font-normal text-muted-foreground">· {s.places}</span>
+            )}
+          </h2>
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {s.entries.map(({ p, terms, time }) => (
+              <ProgramCard
+                key={p.id}
+                p={p}
+                terms={terms}
+                time={time}
+                counts={counts}
+                waiting={waitingFor(p.id)}
+                onOpen={() => onOpen(p)}
+                onNewTerm={() => onNewTerm(p)}
+              />
+            ))}
+          </div>
+        </section>
       ))}
 
       {unassigned.length > 0 && (
-        <Card className={CARD} onClick={() => onOpen(null)}>
-          <CardContent className="p-5 space-y-3">
-            <div className="font-display text-lg font-semibold text-primary-deep">
-              Ohne Kursangebot
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Zeiträume, die keinem Kurs zugeordnet sind und daher nicht auf der Webseite
-              erscheinen.
-            </p>
-            <Badge variant="outline" className="text-xs">
-              {unassigned.length} Zeiträume
-            </Badge>
-          </CardContent>
-        </Card>
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <Card className={CARD} onClick={() => onOpen(null)}>
+            <CardContent className="p-5 space-y-3">
+              <div className="font-display text-lg font-semibold text-primary-deep">
+                Ohne Kursangebot
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Zeiträume, die keinem Kurs zugeordnet sind und daher nicht auf der Webseite
+                erscheinen.
+              </p>
+              <Badge variant="outline" className="text-xs">
+                {unassigned.length} Zeiträume
+              </Badge>
+            </CardContent>
+          </Card>
+        </div>
       )}
     </div>
   );

@@ -77,10 +77,12 @@ async function loadCounts(list: Course[]): Promise<Record<string, CourseCounts>>
     id: string;
     course_id: string;
     assigned_trainer_id: string | null;
+    session_date: string;
+    start_time: string | null;
   }>(courseIds, (chunk, f, t) =>
     supabase
       .from("course_sessions")
-      .select("id,course_id,assigned_trainer_id")
+      .select("id,course_id,assigned_trainer_id,session_date,start_time")
       .in("course_id", chunk)
       .order("id")
       .range(f, t),
@@ -102,12 +104,25 @@ async function loadCounts(list: Course[]): Promise<Record<string, CourseCounts>>
     assigned.set(a.session_id, set);
   }
   const needed = new Map(list.map((c) => [c.id, c.trainers_needed ?? 2] as const));
+  const startTimes = new Map<string, Map<string, number>>();
   for (const s of sessList) {
     const m = of(s.course_id);
     m.sessions++;
+    if (s.start_time) {
+      const byTime = startTimes.get(s.course_id) ?? new Map<string, number>();
+      const hhmm = s.start_time.slice(0, 5);
+      byTime.set(hhmm, (byTime.get(hhmm) ?? 0) + 1);
+      startTimes.set(s.course_id, byTime);
+    }
     const team = new Set(assigned.get(s.id) ?? []);
     if (s.assigned_trainer_id) team.add(s.assigned_trainer_id);
     if (team.size >= (needed.get(s.course_id) ?? 2)) m.staffed++;
+  }
+  // Übliche Uhrzeit = häufigste Anfangszeit (einzelne Termine weichen ab); bei Gleichstand die frühere
+  for (const [courseId, byTime] of startTimes) {
+    of(courseId).startTime = [...byTime].sort(
+      (a, b) => b[1] - a[1] || a[0].localeCompare(b[0]),
+    )[0][0];
   }
   return map;
 }

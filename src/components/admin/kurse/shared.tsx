@@ -12,6 +12,8 @@ export type CourseCounts = {
   sessions: number;
   staffed: number;
   offered?: number;
+  /** Übliche Anfangszeit der Termine (häufigste), z. B. „11:00“ */
+  startTime?: string;
 };
 export type Participant = {
   id: string;
