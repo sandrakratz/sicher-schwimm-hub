@@ -151,10 +151,11 @@ export const getBillingOverview = createServerFn({ method: "GET" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     const att = await fetchAll<any>((f, t) => {
-      let q = supabaseAdmin
+      // Neue Spalten (gekürzte Stunden, Backup abrechnen) fehlen noch in den generierten Typen
+      let q = (supabaseAdmin as any)
         .from("trainer_session_attendance")
         .select(
-          "id,session_id,trainer_id,course_sessions!inner(id,session_date,session_index,start_time,end_time,course_id,assigned_trainer_id,courses(id,name,program_id,billed_hours))",
+          "id,session_id,trainer_id,billed_hours_override,bill_unassigned,course_sessions!inner(id,session_date,session_index,start_time,end_time,course_id,assigned_trainer_id,courses(id,name,program_id,billed_hours,trainer_id))",
         )
         .eq("present", true)
         .not("confirmed_at", "is", null);
@@ -224,6 +225,7 @@ export const getBillingOverview = createServerFn({ method: "GET" })
         const key = `${a.session_id}:${a.trainer_id}`;
         const programId: string | null = s.courses?.program_id ?? null;
         const hours = resolveHours(
+          a.billed_hours_override,
           s.courses?.billed_hours,
           programId ? programHours.get(programId) : null,
         );
@@ -243,7 +245,12 @@ export const getBillingOverview = createServerFn({ method: "GET" })
           hours,
           rate,
           amount: hours !== null && rate !== null ? amountOf(hours, rate) : null,
-          assigned: assignedSet.has(key) || s.assigned_trainer_id === a.trainer_id,
+          // Eingeteilt (auch fester Kurstrainer) oder Backup, das der Vorstand zur Abrechnung freigab
+          assigned:
+            assignedSet.has(key) ||
+            s.assigned_trainer_id === a.trainer_id ||
+            s.courses?.trainer_id === a.trainer_id ||
+            !!a.bill_unassigned,
           paid: paidMap.get(key) ?? null,
         } satisfies BillingRow;
       })
@@ -435,10 +442,10 @@ export const createTrainerPayout = createServerFn({ method: "POST" })
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
       const att = await fetchIn<any>(data.sessionIds, (chunk, f, t) =>
-        supabaseAdmin
+        (supabaseAdmin as any)
           .from("trainer_session_attendance")
           .select(
-            "id,session_id,course_sessions(id,session_date,start_time,end_time,assigned_trainer_id,courses(name,program_id,billed_hours))",
+            "id,session_id,billed_hours_override,bill_unassigned,course_sessions(id,session_date,start_time,end_time,assigned_trainer_id,courses(name,program_id,billed_hours,trainer_id))",
           )
           .eq("trainer_id", data.trainerId)
           .eq("present", true)
@@ -504,9 +511,15 @@ export const createTrainerPayout = createServerFn({ method: "POST" })
       for (const a of att) {
         const s = a.course_sessions;
         if (!s) continue;
-        const assigned = assignedSet.has(a.session_id) || s.assigned_trainer_id === data.trainerId;
+        // Wie in der Übersicht: eingeteilt (auch fester Kurstrainer) oder freigegebenes Backup
+        const assigned =
+          assignedSet.has(a.session_id) ||
+          s.assigned_trainer_id === data.trainerId ||
+          s.courses?.trainer_id === data.trainerId ||
+          !!a.bill_unassigned;
         const programId: string | null = s.courses?.program_id ?? null;
         const hours = resolveHours(
+          a.billed_hours_override,
           s.courses?.billed_hours,
           programId ? programHours.get(programId) : null,
         );

@@ -14,15 +14,13 @@ export type Rate = {
 };
 
 /**
- * Abgerechnete Stunden eines Termins: die am Kurs (bzw. Event) hinterlegten Stunden, sonst der Standard
- * der Kursart. Die tatsächliche Einsatzzeit zählt bewusst nicht (z. B. wer früher einbucht). Ohne
- * Angabe `null` – dann ist der Termin nicht zahlbar, bis Stunden festgelegt sind.
+ * Abgerechnete Stunden eines Termins: vom Vorstand gekürzte Stunden (falls eingetragen), sonst die am
+ * Kurs (bzw. Event) hinterlegten Stunden, sonst der Standard der Kursart. Die tatsächliche
+ * Einsatzzeit zählt sonst bewusst nicht (z. B. wer früher einbucht). Ohne Angabe `null` – dann ist
+ * der Termin nicht zahlbar, bis Stunden festgelegt sind.
  */
-export function resolveHours(
-  courseHours: number | string | null | undefined,
-  programHours: number | string | null | undefined,
-): number | null {
-  for (const v of [courseHours, programHours]) {
+export function resolveHours(...candidates: (number | string | null | undefined)[]): number | null {
+  for (const v of candidates) {
     const n = v === null || v === undefined ? NaN : Number(v);
     if (Number.isFinite(n) && n > 0) return n;
   }

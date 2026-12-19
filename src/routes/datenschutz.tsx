@@ -297,13 +297,15 @@ function Page() {
         Kontoinhaber*in) für die Auszahlung der Übungsleitergelder hinterlegen; diese ist nur für
         sie selbst und den Vorstand sichtbar. Erweiterte Führungszeugnisse werden ausschließlich zur
         Erfüllung der Pflichten nach § 72a SGB VIII im Rahmen unseres Kinderschutzkonzepts
-        verarbeitet. Einteilung, Verfügbarkeit und Anwesenheit löschen wir 2 Jahre nach dem Termin,
-        Rückmeldungen zu Helferschichten 6 Monate nach der Veranstaltung; Abrechnungen der
-        Übungsleitergelder bewahren wir als Buchungsbelege 8 Jahre auf. Vom erweiterten
-        Führungszeugnis speichern wir nur, dass und wann wir Einsicht genommen haben und von wann
-        das Zeugnis ist – nie das Zeugnis selbst. Ein neues Zeugnis ist spätestens alle 2 Jahre
-        vorzulegen. Diesen Nachweis bewahren wir für die Dauer der Tätigkeit und bis 2 Jahre nach
-        dem Ausscheiden auf (Nachweis gegenüber der Versicherung) und löschen ihn dann.
+        verarbeitet. Die Anwesenheit im Kursbetrieb halten wir mit Uhrzeit fest (wann eingetragen,
+        ggf. später gekommen oder früher gegangen), als Nachweis gegenüber Versicherungen, etwa nach
+        einem Unfall, und für die Abrechnung. Einteilung, Verfügbarkeit und Anwesenheit löschen wir
+        2 Jahre nach dem Termin, Rückmeldungen zu Helferschichten 6 Monate nach der Veranstaltung;
+        Abrechnungen der Übungsleitergelder bewahren wir als Buchungsbelege 8 Jahre auf. Vom
+        erweiterten Führungszeugnis speichern wir nur, dass und wann wir Einsicht genommen haben und
+        von wann das Zeugnis ist – nie das Zeugnis selbst. Ein neues Zeugnis ist spätestens alle 2
+        Jahre vorzulegen. Diesen Nachweis bewahren wir für die Dauer der Tätigkeit und bis 2 Jahre
+        nach dem Ausscheiden auf (Nachweis gegenüber der Versicherung) und löschen ihn dann.
       </p>
 
       <H2>10a. Mitgliederschwimmen (nur für Vereinsmitglieder)</H2>

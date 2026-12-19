@@ -1,7 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { fullName, todayBerlinIso } from "@/lib/format";
-import type { AuthCtx } from "@/lib/auth-guards.server";
+import { fullName } from "@/lib/format";
 
 export type TrainerAttendanceRow = {
   session_id: string;
@@ -202,21 +201,48 @@ export const setOwnTrainerAttendance = createServerFn({ method: "POST" })
 /** Vorstand bestätigt Einträge eines Termins (oder hebt die Bestätigung auf). */
 export const confirmTrainerAttendance = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { sessionId: string; trainerId?: string | null; confirm: boolean }) => {
-    if (!d || typeof d.sessionId !== "string" || d.sessionId.length < 8)
-      throw new Error("sessionId required");
-    return d;
-  })
+  .inputValidator(
+    (d: {
+      sessionId: string;
+      trainerId?: string | null;
+      confirm: boolean;
+      /** Nur mit trainerId: Backup (nicht eingeteilt) trotzdem abrechnen */
+      billUnassigned?: boolean;
+      /** Nur mit trainerId: gekürzte Stunden (null = volle Stunden) */
+      billedHours?: number | null;
+    }) => {
+      if (!d || typeof d.sessionId !== "string" || d.sessionId.length < 8)
+        throw new Error("sessionId required");
+      if (
+        d.billedHours != null &&
+        (typeof d.billedHours !== "number" || !(d.billedHours > 0 && d.billedHours <= 12))
+      )
+        throw new Error("Bitte Stunden über 0 und bis 12 angeben.");
+      if ((d.billUnassigned !== undefined || d.billedHours !== undefined) && !d.trainerId)
+        throw new Error("trainerId required");
+      return d;
+    },
+  )
   .handler(async ({ data, context }) => {
     const roles = await rolesOf(context.supabase, context.userId);
     if (!roles.some((r) => ["admin", "board"].includes(r))) throw new Error("Forbidden");
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    let q = supabaseAdmin
+    // Neue Spalten fehlen noch in den generierten Typen
+    let q = (supabaseAdmin as any)
       .from("trainer_session_attendance")
       .update(
         data.confirm
-          ? { confirmed_at: new Date().toISOString(), confirmed_by: context.userId }
+          ? {
+              confirmed_at: new Date().toISOString(),
+              confirmed_by: context.userId,
+              ...(data.billUnassigned !== undefined
+                ? { bill_unassigned: data.billUnassigned }
+                : {}),
+              ...(data.billedHours !== undefined
+                ? { billed_hours_override: data.billedHours }
+                : {}),
+            }
           : { confirmed_at: null, confirmed_by: null },
       )
       .eq("session_id", data.sessionId);
@@ -230,7 +256,11 @@ export const confirmTrainerAttendance = createServerFn({ method: "POST" })
         action: data.confirm ? "trainer_attendance_confirmed" : "trainer_attendance_unconfirmed",
         entity: "course_sessions",
         entity_id: data.sessionId,
-        metadata: { trainer_id: data.trainerId || null },
+        metadata: {
+          trainer_id: data.trainerId || null,
+          bill_unassigned: data.billUnassigned ?? null,
+          billed_hours: data.billedHours ?? null,
+        },
       });
     } catch (err) {
       console.warn("[trainer-attendance] Nicht-kritischer Fehler:", err);
@@ -263,6 +293,10 @@ export type OpenAttendanceRow = {
   session_index: number;
   session_date: string;
   start_time: string | null;
+  /** Minuten des Termins, die die Person laut Tageseintrag nicht da war */
+  missed_minutes: number;
+  /** Für den Termin eingeteilt (sonst Backup) */
+  planned: boolean;
 };
 
 /** Alle noch nicht bestätigten Trainer-Einträge über alle Kurse (Vorstand/Admin). */
@@ -272,9 +306,9 @@ export const listOpenTrainerAttendance = createServerFn({ method: "GET" })
     const roles = await rolesOf(context.supabase, context.userId);
     if (!roles.some((r) => ["admin", "board"].includes(r))) throw new Error("Forbidden");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: att } = await supabaseAdmin
+    const { data: att } = await (supabaseAdmin as any)
       .from("trainer_session_attendance")
-      .select("session_id,trainer_id,present,recorded_at")
+      .select("session_id,trainer_id,present,recorded_at,missed_minutes")
       .is("confirmed_at", null)
       .limit(1000);
     const list = (att || []) as {
@@ -282,12 +316,13 @@ export const listOpenTrainerAttendance = createServerFn({ method: "GET" })
       trainer_id: string;
       present: boolean;
       recorded_at: string;
+      missed_minutes: number | null;
     }[];
     if (list.length === 0) return [];
 
     const { data: sess } = await supabaseAdmin
       .from("course_sessions")
-      .select("id,course_id,session_index,session_date,start_time")
+      .select("id,course_id,session_index,session_date,start_time,assigned_trainer_id")
       .in("id", Array.from(new Set(list.map((a) => a.session_id))));
     const sessions = (sess || []) as {
       id: string;
@@ -295,13 +330,24 @@ export const listOpenTrainerAttendance = createServerFn({ method: "GET" })
       session_index: number;
       session_date: string;
       start_time: string | null;
+      assigned_trainer_id: string | null;
     }[];
+    const { data: assigned } = await supabaseAdmin
+      .from("course_session_assignments")
+      .select("session_id,trainer_id")
+      .in(
+        "session_id",
+        sessions.map((s) => s.id),
+      );
+    const assignedKeys = new Set((assigned || []).map((a) => `${a.session_id}:${a.trainer_id}`));
     const { data: crs } = await supabaseAdmin
       .from("courses")
-      .select("id,name")
+      .select("id,name,trainer_id")
       .in("id", Array.from(new Set(sessions.map((s) => s.course_id))));
-    const courseName = new Map(
-      ((crs || []) as { id: string; name: string }[]).map((c) => [c.id, c.name] as const),
+    const courseById = new Map(
+      ((crs || []) as { id: string; name: string; trainer_id: string | null }[]).map(
+        (c) => [c.id, c] as const,
+      ),
     );
     const sessionById = new Map(sessions.map((s) => [s.id, s]));
     const names = await displayNames(list.map((a) => a.trainer_id));
@@ -317,10 +363,15 @@ export const listOpenTrainerAttendance = createServerFn({ method: "GET" })
             trainer_name: names.get(a.trainer_id) || "—",
             present: !!a.present,
             recorded_at: a.recorded_at,
-            course_name: courseName.get(s.course_id) || "—",
+            course_name: courseById.get(s.course_id)?.name || "—",
             session_index: s.session_index,
             session_date: s.session_date,
             start_time: s.start_time,
+            missed_minutes: a.missed_minutes ?? 0,
+            planned:
+              assignedKeys.has(`${a.session_id}:${a.trainer_id}`) ||
+              s.assigned_trainer_id === a.trainer_id ||
+              courseById.get(s.course_id)?.trainer_id === a.trainer_id,
           },
         ];
       })
@@ -398,175 +449,6 @@ export const correctTrainerAttendance = createServerFn({ method: "POST" })
           present: data.present,
           reason: reason || null,
         },
-      });
-    } catch (err) {
-      console.warn("[trainer-attendance] Nicht-kritischer Fehler:", err);
-    }
-    return { ok: true };
-  });
-
-export type SessionTrainer = {
-  id: string;
-  name: string;
-  /** Für den Termin als „war da“ eingetragen */
-  present: boolean;
-  /** Eintrag vom Vorstand bestätigt: nicht mehr änderbar */
-  confirmed: boolean;
-  /** Fest am Kurs oder für den Termin eingeteilt (steht vorne) */
-  planned: boolean;
-};
-
-/** Termin laden und prüfen, ob die Person dort eintragen darf (Vorstand/Admin oder Trainer:in des Kurses). */
-async function sessionForTrainerTeam(
-  supabase: AuthCtx["supabase"],
-  userId: string,
-  sessionId: string,
-) {
-  const roles = await rolesOf(supabase, userId);
-  if (!roles.some((r) => ["admin", "board", "trainer"].includes(r))) throw new Error("Forbidden");
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data: sess } = await supabaseAdmin
-    .from("course_sessions")
-    .select("id,course_id,session_date,assigned_trainer_id")
-    .eq("id", sessionId)
-    .maybeSingle();
-  if (!sess) throw new Error("Kurstermin nicht gefunden");
-  if (!roles.some((r) => ["admin", "board"].includes(r))) {
-    await assertTrainerOfCourse(supabase, userId, sess.course_id as string);
-  }
-  return { admin: supabaseAdmin, session: sess };
-}
-
-/**
- * Alle Trainer:innen mit „war da“ für einen Kurstermin („Heute“ im Trainerbereich). So kann eine
- * Person das ganze Team eintragen, wenn nur eine ihr Handy dabeihat. Eingeteilte stehen vorne.
- */
-export const listSessionTrainers = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((d: { sessionId: string }) => {
-    if (!d || typeof d.sessionId !== "string" || d.sessionId.length < 8)
-      throw new Error("sessionId required");
-    return d;
-  })
-  .handler(async ({ data, context }): Promise<SessionTrainer[]> => {
-    const { admin, session } = await sessionForTrainerTeam(
-      context.supabase,
-      context.userId,
-      data.sessionId,
-    );
-    const [{ data: roles }, { data: att }, { data: assigned }, { data: course }] =
-      await Promise.all([
-        admin.from("user_roles").select("user_id").eq("role", "trainer"),
-        admin
-          .from("trainer_session_attendance")
-          .select("trainer_id,present,confirmed_at")
-          .eq("session_id", session.id),
-        admin.from("course_session_assignments").select("trainer_id").eq("session_id", session.id),
-        admin.from("courses").select("trainer_id").eq("id", session.course_id).maybeSingle(),
-      ]);
-    const planned = new Set<string>(
-      [
-        course?.trainer_id,
-        session.assigned_trainer_id,
-        ...(assigned ?? []).map((a: { trainer_id: string }) => a.trainer_id),
-      ].filter(Boolean) as string[],
-    );
-    const entries = new Map((att ?? []).map((a) => [a.trainer_id, a] as const));
-    // Auch wer die Rolle inzwischen nicht mehr hat, aber eingetragen ist, bleibt sichtbar
-    const ids = [...new Set([...(roles ?? []).map((r) => r.user_id), ...entries.keys()])];
-    const names = await displayNames(ids);
-    return ids
-      .map((id) => {
-        const e = entries.get(id);
-        return {
-          id,
-          name: names.get(id) || "—",
-          present: !!e?.present,
-          confirmed: !!e?.confirmed_at,
-          planned: planned.has(id),
-        };
-      })
-      .sort((a, b) => Number(b.planned) - Number(a.planned) || a.name.localeCompare(b.name, "de"));
-  });
-
-/**
- * Trainer:in für einen Kurstermin als „war da“ eintragen oder austragen – auch für Kolleg:innen.
- * Bestätigte Einträge bleiben gesperrt; der Vorstand bestätigt wie bisher vor der Abrechnung.
- */
-export const setSessionTrainer = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((d: { sessionId: string; trainerId: string; present: boolean }) => {
-    if (!d || typeof d.sessionId !== "string" || d.sessionId.length < 8)
-      throw new Error("sessionId required");
-    if (typeof d.trainerId !== "string" || d.trainerId.length < 8)
-      throw new Error("trainerId required");
-    if (typeof d.present !== "boolean") throw new Error("present required");
-    return d;
-  })
-  .handler(async ({ data, context }) => {
-    const { admin, session } = await sessionForTrainerTeam(
-      context.supabase,
-      context.userId,
-      data.sessionId,
-    );
-    if ((session.session_date as string) > todayBerlinIso())
-      throw new Error("Die Anwesenheit kann erst am Termintag erfasst werden.");
-
-    const [{ data: role }, { data: existing }] = await Promise.all([
-      admin
-        .from("user_roles")
-        .select("user_id")
-        .eq("user_id", data.trainerId)
-        .eq("role", "trainer")
-        .maybeSingle(),
-      admin
-        .from("trainer_session_attendance")
-        .select("id,confirmed_at")
-        .eq("session_id", session.id)
-        .eq("trainer_id", data.trainerId)
-        .maybeSingle(),
-    ]);
-    if (!role && !existing) throw new Error("Diese Person ist keine Trainer:in.");
-    if (existing?.confirmed_at)
-      throw new Error(
-        "Der Eintrag wurde bereits vom Vorstand bestätigt und kann nicht mehr geändert werden.",
-      );
-
-    if (!data.present) {
-      if (existing) {
-        const { error } = await admin
-          .from("trainer_session_attendance")
-          .delete()
-          .eq("id", existing.id);
-        if (error) throw error;
-      }
-    } else if (existing) {
-      const { error } = await admin
-        .from("trainer_session_attendance")
-        .update({
-          present: true,
-          recorded_at: new Date().toISOString(),
-          recorded_by: context.userId,
-        })
-        .eq("id", existing.id);
-      if (error) throw error;
-    } else {
-      const { error } = await admin.from("trainer_session_attendance").insert({
-        session_id: session.id,
-        trainer_id: data.trainerId,
-        present: true,
-        recorded_by: context.userId,
-      });
-      if (error) throw error;
-    }
-
-    try {
-      const { logAudit } = await import("@/lib/audit.server");
-      await logAudit(null, context.userId, {
-        action: "trainer_attendance_recorded",
-        entity: "course_sessions",
-        entity_id: session.id,
-        metadata: { trainer_id: data.trainerId, present: data.present },
       });
     } catch (err) {
       console.warn("[trainer-attendance] Nicht-kritischer Fehler:", err);

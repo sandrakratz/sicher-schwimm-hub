@@ -12,7 +12,6 @@ import {
   type TrainerParticipant,
 } from "@/lib/trainer-courses.functions";
 import { formatDateBerlin, todayBerlinIso } from "@/lib/format";
-import { TodayTeam } from "@/components/trainer/TodayTeam";
 import { AttendanceBoard } from "@/components/AttendanceBoard";
 import { TrainerAttendancePanel } from "@/components/TrainerAttendancePanel";
 import { ParticipantCard, ParticipantDetails } from "@/components/trainer/ParticipantCard";
@@ -201,7 +200,6 @@ export function CourseDayCard({
                 Eilnachricht an alle Eltern
               </Button>
               {kidsBoard}
-              <TodayTeam courseId={c.id} today={todayBerlinIso()} />
             </>
           ) : (
             <>
